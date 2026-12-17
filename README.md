@@ -50,14 +50,14 @@ Define the game name and video input in the manifest, `manifest.json`, and write
 
 In Dodge It!, move your body on camera or move your avatar to dodge the target.
 
-Watch Dodge It! gameplay on YouTube
+[Watch Dodge It! gameplay on YouTube](https://youtu.be/xjeEChTD8cA)
 <!-- Link the text above after the video is uploaded. -->
 
 When the target appears, lean in the direction of the arrow and hold that position until the large ring finishes shrinking. About one second after the third warning beep, you score a point if opacity at the center of the target is below 50%.
 
 ### Play with your avatar
 
-<!-- Add the plugin ZIP and game ZIP download links when available. -->
+[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
 
 1. Close OBS Studio on Windows and extract the Broadcasteract plugin ZIP. Place the `broadcasteract` folder in `C:\ProgramData\obs-studio\plugins`. Keep the Dodge It! game ZIP intact.
 2. Open OBS Studio. In a scene named Avatar, add only your avatar on a transparent background. Adjust its position and scale so the face sits between 25% and 45% of the way down the frame, including the upper edge and excluding the lower edge.
@@ -86,13 +86,15 @@ When the target appears, lean in the direction of the arrow and hold that positi
 
 The plugin, Dodge It! code, original icon, game artwork, and sound effects are available under [GPL-2.0-or-later](LICENSE). Commercial use is allowed. See the [third-party notices and licenses](THIRD_PARTY_NOTICES.txt). OBS Studio, VRM Actor, and avatars are not included.
 
+You may use the author's gameplay GIF at the top of this page commercially and redistribute it without attribution.
+
 ### Release notes
 
 The initial release supports video-based collision detection, image and text rendering, and sound effects.
 
 ### Test environment
 
-Gameplay, streaming, and recording were tested with OBS Studio 33.0.3 in portable mode on Windows x64. Plugin installation on an installer-based OBS Studio setup has not been tested.
+We tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
 
 ### Appendix — Portable installation
 
@@ -136,20 +138,20 @@ function stop() {}
 
 ### ゲームを配布する
 
-ゲームの名前と映像入力をマニフェスト `manifest.json` に、ゲームの動作を `main.js` に記述します。この 2 ファイルを画像や効果音と一緒に ゲームZIPにまとめて配布します。配信者は OBS の「ゲームZIP」でファイルを選んでゲームを切り替えられます。
+ゲームの名前と映像入力をマニフェスト `manifest.json` に、ゲームの動作を `main.js` に記述します。この 2 ファイルを画像や効果音と一緒にゲームZIPにまとめて配布します。配信者は OBS の「ゲームZIP」でファイルを選んでゲームを切り替えられます。
 
 ### サンプルゲーム「Dodge It!」
 
 Dodge It! は、映像に映った自分の姿やアバターを動かして照準を避けるゲームです。
 
-Dodge It! のプレイ動画を YouTube で見る
+[Dodge It! のプレイ動画を YouTube で見る](https://youtu.be/xjeEChTD8cA)
 <!-- 動画のアップロード後に上の文をリンクにする。 -->
 
 照準が出たら矢印の方向に体を傾け、大きな輪が縮み切るまでその位置を保ちます。3 回目の予告音から約 1 秒後、照準の中心の不透明度が 50% 未満なら 1 点です。
 
 ### 自分のアバターで遊ぶ
 
-<!-- 公開先の確定後に本体ZIPとゲームZIPのダウンロードリンクを配置する。 -->
+[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
 
 1. Windows 版の OBS Studio を終了し、Broadcasteract の本体ZIPを展開します。中の `broadcasteract` フォルダーを `C:\ProgramData\obs-studio\plugins` に置きます。Dodge It! のゲームZIPは展開せずに保存します。
 2. OBS Studio を起動し、「アバター用」シーンに背景が透明なアバターだけを置きます。画面の上から 25% 以上 45% 未満の範囲に顔が入るように位置と大きさを調整します。
@@ -178,13 +180,15 @@ Dodge It! のプレイ動画を YouTube で見る
 
 本体、Dodge It! のコード、独自に制作したアイコン、ゲーム画像、効果音を [GPL-2.0-or-later](LICENSE) で提供します。商用利用も可能です。[同梱ライブラリの著作権表示とライセンス](THIRD_PARTY_NOTICES.txt)を参照してください。OBS Studio、VRM Actor、アバターは同梱しません。
 
+冒頭のGIFは作者が撮影したプレイ映像です。クレジット表記なしで商用利用・再配布できます。
+
 ### 更新情報
 
 初回リリースで、映像入力を使った当たり判定、画像と文字の描画、効果音の再生に対応しました。
 
 ### 動作確認環境
 
-Windows x64 版の OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。OBS Studio のインストーラー版でのプラグイン導入試験は未実施です。
+Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
 
 ### 補足　ポータブル版の配置先
 
