@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+#include "process.hpp"
+#include "session.hpp"
+#include <cstring>
+#include <memory>
+#include <string_view>
+namespace act {
+enum class Poll { Idle, Pending, Applied, Failed };
+class Client : private Process<Message> {
+	uint64_t updates = 0;
+	Action action{};
+	bool failed = false, active = false;
+	Poll abortRun()
+	{
+		failed = true;
+		dispose();
+		return Poll::Failed;
+	}
+
+public:
+	bool unsupported = false;
+	Reply result{};
+	std::unique_ptr<Bank> bank;
+	using Process::start;
+	bool busy() const { return pending != 0; }
+	uint64_t inflight() const { return pending; }
+	bool running() const { return active; }
+
+	using Process::failure;
+#ifdef ACT_PROBE
+	SIZE_T peakBytes() const
+	{
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
+		return QueryInformationJobObject(job.h, JobObjectExtendedLimitInformation, &info, sizeof info, nullptr)
+			       ? info.PeakJobMemoryUsed
+			       : 0;
+	}
+	using Process::process;
+#endif
+	bool submit(Action a, uint64_t generation, uint64_t frame, const Mask *mask = nullptr, Rect rect = {},
+		    std::string_view script = {})
+	{
+		if (failed || !packet || pending || !frame || !generation)
+			return false;
+		if (a == Action::Run) {
+			if (active || generation != run)
+				return false;
+		} else if (a == Action::Start || a == Action::Load) {
+			if (active || generation <= run || script.empty() || script.size() >= sizeof packet->script)
+				return false;
+			packet->length = static_cast<uint32_t>(script.size());
+			std::memcpy(packet->script, script.data(), script.size());
+			updates = 0;
+		} else if (!active || generation != run)
+			return false;
+		if (a == Action::Update) {
+			if (!mask)
+				return false;
+			packet->alpha = *mask;
+			packet->rect = rect;
+		}
+		packet->action = action = a;
+		packet->generation = run = generation;
+		packet->frame = pending = frame;
+		sent = stamp();
+		if (!SetEvent(request.h)) {
+			abortRun();
+			return false;
+		}
+		return true;
+	}
+	Poll poll(double timeoutMs)
+	{
+		if (failed)
+			return Poll::Failed;
+		if (!pending)
+			return Poll::Idle;
+		if (ms(stamp() - sent) >= timeoutMs)
+			return abortRun();
+		DWORD state = WaitForSingleObject(response.h, 0);
+		if (state == WAIT_TIMEOUT && !exited())
+			return Poll::Pending;
+		if (state != WAIT_OBJECT_0)
+			return abortRun();
+		const Reply copy = packet->reply;
+		if (!matches(copy))
+			return abortRun();
+		unsupported = action == Action::Load && copy.unsupported == 1;
+		if (copy.ok != 1 || copy.updates != updates + (action == Action::Update))
+			return abortRun();
+		if (action == Action::Load && (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension ||
+					       !memchr(copy.id, 0, sizeof copy.id)))
+			return abortRun();
+		if (action == Action::Load) {
+			bank.reset(new Bank);
+			memcpy(bank.get(), &packet->bank, offsetof(Bank, data));
+			if (bank->used > mediaBytes)
+				return abortRun();
+			memcpy(bank->data, packet->bank.data, bank->used);
+			if (!bank->valid())
+				return abortRun();
+		}
+		if (!copy.batch.valid(bank.get()) || (action != Action::Update && copy.batch.count))
+			return abortRun();
+		result = copy;
+		updates = copy.updates;
+		active = action != Action::Stop && action != Action::Load;
+		pending = 0;
+		return Poll::Applied;
+	}
+};
+} // namespace act

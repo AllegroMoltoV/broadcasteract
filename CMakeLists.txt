@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Based on obsproject/obs-plugintemplate 3e7d7ac3b5342cd7d9b88890b9c70b472d1520fc
+cmake_minimum_required(VERSION 3.28...3.30)
+project(broadcasteract VERSION 0.1.0 LANGUAGES C CXX)
+find_package(libobs REQUIRED)
+add_library(broadcasteract MODULE src/plugin.cpp)
+target_link_libraries(broadcasteract PRIVATE OBS::libobs)
+target_compile_features(broadcasteract PRIVATE cxx_std_17)
+option(BROADCASTERACT_PROBE "Build the portable OBS integration probe" OFF)
+if(WIN32)
+  include(FetchContent)
+  FetchContent_Declare(quickjs
+    URL https://codeload.github.com/quickjs-ng/quickjs/zip/refs/tags/v0.18.0
+    URL_HASH SHA256=f640eeed1c91ceee5c26e6d0b939765c906ef46936db2956b169aff5c3726b7e
+    EXCLUDE_FROM_ALL)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  FetchContent_MakeAvailable(quickjs)
+  FetchContent_Declare(miniz
+    URL https://codeload.github.com/richgel999/miniz/zip/refs/tags/3.1.1
+    URL_HASH SHA256=5d09f82bcd0a4f65d1480f9e91fee0521cab729dc79606c5540c9af75ed6a006
+    EXCLUDE_FROM_ALL)
+  FetchContent_Declare(jansson
+    URL https://codeload.github.com/akheron/jansson/zip/refs/tags/v2.14.1
+    URL_HASH SHA256=eaf704f7563cfa47bf78616e2a4dd0ff46000937f5178cfceba2d17a88efea4e
+    EXCLUDE_FROM_ALL)
+  set(JANSSON_EXAMPLES OFF CACHE BOOL "")
+  set(JANSSON_WITHOUT_TESTS ON CACHE BOOL "")
+  set(JANSSON_STATIC_CRT ON CACHE BOOL "")
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+  FetchContent_MakeAvailable(miniz jansson)
+  unset(CMAKE_POLICY_VERSION_MINIMUM)
+  unset(CMAKE_MSVC_RUNTIME_LIBRARY)
+  target_link_libraries(broadcasteract PRIVATE userenv gdiplus)
+  add_executable(broadcasteract-worker src/worker.cpp)
+  target_link_libraries(broadcasteract-worker PRIVATE qjs miniz jansson ole32 windowscodecs winmm)
+  target_include_directories(broadcasteract-worker PRIVATE "${jansson_BINARY_DIR}/include")
+  target_compile_features(broadcasteract-worker PRIVATE cxx_std_17)
+  set_property(TARGET broadcasteract-worker PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
+  add_dependencies(broadcasteract broadcasteract-worker)
+endif()
+if(BROADCASTERACT_PROBE)
+  find_package(obs-frontend-api REQUIRED)
+  target_sources(broadcasteract PRIVATE tests/integration.cpp)
+  target_include_directories(broadcasteract PRIVATE src tests)
+  target_link_libraries(broadcasteract PRIVATE OBS::obs-frontend-api userenv pdh)
+  add_executable(mask-worker tests/worker.cpp)
+  target_include_directories(mask-worker PRIVATE src)
+  target_compile_features(mask-worker PRIVATE cxx_std_17)
+  add_executable(worker-test tests/worker-test.cpp)
+  target_include_directories(worker-test PRIVATE src)
+  target_compile_features(worker-test PRIVATE cxx_std_17)
+  target_link_libraries(worker-test PRIVATE userenv)
+  foreach(target broadcasteract broadcasteract-worker worker-test)
+    target_compile_definitions(${target} PRIVATE ACT_PROBE)
+  endforeach()
+  enable_testing()
+  add_test(NAME worker COMMAND worker-test $<TARGET_FILE:broadcasteract-worker>)
+  target_link_libraries(mask-worker PRIVATE qjs)
+  set_property(TARGET mask-worker PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()

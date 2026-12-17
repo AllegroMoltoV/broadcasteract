@@ -1,0 +1,13 @@
+{
+  "name": "Dodge It!",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "author": "AllegroMoltoV",
+  "width": 1920,
+  "height": 1080,
+  "inputs": {
+    "player": {
+      "type": "video"
+    }
+  }
+}

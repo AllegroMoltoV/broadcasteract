@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Build local media fixtures using only the Python standard library."""
+import io
+import json
+import math
+from pathlib import Path
+import struct
+import sys
+import wave
+import zipfile
+import zlib
+
+dest = Path(sys.argv[1])
+dest.mkdir(exist_ok=True)
+manifest = dict(apiVersion=1, version="1", name="Media", author="AllegroMoltoV",
+                width=1280, height=720)
+buffer = io.BytesIO()
+with wave.open(buffer, "wb") as sound:
+    sound.setparams((1, 2, 48000, 0, "NONE", ""))
+    sound.writeframes(b"".join(struct.pack("<h", round(6000 * math.sin(i * math.tau / 48)))
+                               for i in range(4800)))
+
+script = """
+let frame = 0;
+function start() {}
+function update(dt) {
+    draw.image("icon.png", 50, 80, 192, 192);
+    draw.text("Score " + Math.floor(frame / 30), 280, 110, 84);
+    if (frame++ % 30 === 0) audio.play("tone.wav");
+}
+function stop() {}
+"""
+for name in ("media", "player", "broken", "exception", "tail", "double", "oversize", "duplicate", "traversal", "link", "absolute", "collision", "many", "voices", "timing", "limit", "aggregate"):
+    with zipfile.ZipFile(dest / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        m = manifest.copy()
+        if name in ("player", "timing"):
+            m["inputs"] = {"player": {"type": "video"}}
+        if name == "broken":
+            m["apiVersion"] = 2
+        data = json.dumps(m)
+        if name == "duplicate":
+            data = '{"width": 640,' + data[1:]
+        z.writestr("manifest.json", data)
+        code = script
+        if name == "timing":
+            code = """
+let n=0;
+function start() {}
+function update() {
+    draw.image("icon.png", ++n, 0, 64, 64);
+    if (n === 1) audio.play("tone.wav");
+    if (n === 10) game.end();
+}
+function stop() { if (n !== 10) throw Error("early stop"); }
+"""
+        if name == "limit":
+            code = """
+let n=0;
+function start() {
+    if (typeof require !== "undefined" || typeof fetch !== "undefined" ||
+        typeof std !== "undefined" || typeof os !== "undefined" ||
+        typeof WebSocket !== "undefined") throw Error("unexpected host API");
+}
+function update() {
+    if (n++) { game.end(); return; }
+    for (let i=0;i<56;i++) draw.image("icon.png", i, 0, 64, 64);
+    for (let i=0;i<8;i++) audio.play("tone.wav");
+}
+function stop() {}
+"""
+        if name == "aggregate":
+            for i in range(9):
+                with io.BytesIO() as pcm:
+                    with wave.open(pcm, "wb") as wav:
+                        wav.setparams((1, 2, 48000, 0, "NONE", ""))
+                        wav.writeframes(bytes(1000000))
+                    z.writestr(f"audio/long{i}.wav", pcm.getvalue())
+        if name == "exception":
+            code = code.replace("frame = 0", "frame = 0; throw Error('test')")
+        if name == "tail":
+            code = code.replace('audio.play("tone.wav");', 'audio.play("tone.wav"); draw.text("x", 0, 0, -1);')
+        if name in ("many", "voices"):
+            statement = 'draw.text("1",0,0,16);' if name == "many" else 'audio.play("tone.wav");'
+            code = code.replace('audio.play("tone.wav");', '{' + statement * (65 if name == "many" else 9) + '}')
+        if name == "double":
+            code = code.replace('audio.play("tone.wav");', '{audio.play("tone.wav");audio.play("tone.wav");}')
+        z.writestr("main.js", code)
+        z.write(".soko-kun/logo.png", "images/icon.png")
+        z.writestr("audio/tone.wav", buffer.getvalue())
+        if name == "oversize":
+            z.writestr("images/huge.png", bytes(1024 * 1024 + 1))
+        if name == "traversal":
+            z.writestr("../main.js", code)
+        if name == "absolute":
+            z.writestr("C:/main.js", code)
+        if name == "collision":
+            z.write(".soko-kun/logo.png", "images/ICON.png")
+        if name == "link":
+            link = zipfile.ZipInfo("images/link.png")
+            link.create_system = 3
+            link.external_attr = 0o120777 << 16
+            z.writestr(link, "icon.png")
+
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def png(w, h):
+    header = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(bytes((4 * w + 1) * h))) + chunk(b"IEND", b""))
+
+
+for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193, 1),
+                   ("pcm", 0, 0), ("pcm_over", 0, 0)):
+    with zipfile.ZipFile(dest / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", json.dumps(manifest))
+        z.writestr("main.js", "function start(){} function update(){game.end()} function stop(){}")
+        if w:
+            z.writestr("images/image.png", png(w, h))
+        else:
+            with io.BytesIO() as pcm:
+                with wave.open(pcm, "wb") as wav:
+                    wav.setparams((1, 2, 48000, 0, "NONE", ""))
+                    wav.writeframes(bytes(1024 * 1024 - 44 + (2 if name == "pcm_over" else 0)))
+                z.writestr("audio/long.wav", pcm.getvalue())
+
+
+# Isolate one bound per failing package. All variants share valid baseline data.
+for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "text",
+             "coord", "font", "surface", "heap", "stack", "id_max", "id_over"):
+    spec = dict(manifest, width=8193 if case == "wide" else 8192, height=1)
+    if case.startswith("id_"):
+        spec["inputs"] = {"a" * (128 if case == "id_over" else 127): {"type": "video"}}
+    statement = {
+        "text": 'draw.text("a".repeat(128),0,0,12)',
+        "coord": 'draw.text("a",65537,0,12)',
+        "font": 'draw.text("a",0,0,257)',
+        "surface": 'draw.text("W".repeat(127),0,0,256)',
+        "heap": "new ArrayBuffer(67108865)",
+        "stack": "(function recurse(){recurse()})()",
+    }.get(case, 'draw.text("a".repeat(127),-65536,65536,12);draw.text("A",0,0,256)')
+    with zipfile.ZipFile(dest / (case + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", json.dumps(spec))
+        z.writestr("main.js", "function start(){} function stop(){} function update(){"
+                   + statement + ";game.end()}")
+        for i in range(33 if case == "assets" else 32):
+            name = str(i).zfill(124 if case == "filename" else 123)
+            rate = (7999 if case == "rate_low" else 8000) if i == 0 else (
+                192001 if case == "rate_high" else 192000)
+            with io.BytesIO() as pcm:
+                with wave.open(pcm, "wb") as wav:
+                    wav.setparams((1, 2, rate, 0, "NONE", ""))
+                    wav.writeframes(bytes(16))
+                z.writestr(f"audio/{name}.wav", pcm.getvalue())
+
+
+for size in (1048575, 1048576):
+    path = dest / f"zip{size}.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("manifest.json", json.dumps(manifest))
+        z.writestr("main.js", "function start(){} function stop(){} function update(){game.end()}"
+                   + " " * 1048000)
+    with zipfile.ZipFile(path, "a") as z:
+        z.comment = b"x" * (size - path.stat().st_size)
+    assert path.stat().st_size == size

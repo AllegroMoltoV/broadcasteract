@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#define NOMINMAX
+#include <windows.h>
+#include <cstdlib>
+#include <memory>
+#include "runtime.hpp"
+#include "session.hpp"
+#include "package.hpp"
+int main(int argc, char **argv)
+{
+	DWORD isolated = 0, n = 0;
+	if (argc != 4 ||
+	    !GetTokenInformation(GetCurrentProcessToken(), TokenIsAppContainer, &isolated, sizeof isolated, &n) ||
+	    !isolated)
+		return 2;
+	auto handle = [&](int i) {
+		return reinterpret_cast<HANDLE>(strtoull(argv[i], nullptr, 10));
+	};
+	auto p = static_cast<act::Message *>(MapViewOfFile(handle(1), FILE_MAP_ALL_ACCESS, 0, 0, sizeof(act::Message)));
+	if (!p)
+		return 3;
+	if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
+		return 7;
+	std::unique_ptr<act::Runtime> js;
+	act::Package pkg{};
+	uint64_t generation = 0, count = 0, last = 0;
+	while (WaitForSingleObject(handle(2), INFINITE) == WAIT_OBJECT_0) {
+		bool ok = false;
+		p->reply.batch.count = 0;
+		if (p->action == act::Action::Load && !generation && p->length < sizeof p->script) {
+			ok = pkg.load(p->script, p->length, p->bank);
+			if (ok) {
+				generation = p->generation;
+				p->reply.w = pkg.w;
+				p->reply.h = pkg.h;
+				memcpy(p->reply.id, pkg.id.c_str(), pkg.id.size() + 1);
+			}
+		} else if (p->action == act::Action::Run && !js && generation && generation == p->generation &&
+			   !pkg.code.empty()) {
+			js = std::make_unique<act::Runtime>();
+			js->names = &pkg.names;
+			js->batch = &p->reply.batch;
+			ok = js->start(pkg.code.c_str(), pkg.code.size(), pkg.id.c_str(), pkg.w, pkg.h);
+		} else if (p->action == act::Action::Start && !js && p->generation > generation &&
+			   p->length < sizeof p->script) {
+			p->script[p->length] = 0;
+			js = std::make_unique<act::Runtime>();
+			generation = p->generation;
+			count = 0;
+			ok = js->start(p->script, p->length);
+		} else if (js && generation == p->generation && p->frame > last) {
+			if (p->action == act::Action::Update) {
+#ifdef ACT_PROBE
+				js->sample = {};
+				LARGE_INTEGER start, end;
+				QueryPerformanceCounter(&start);
+#endif
+				ok = js->step(p->alpha, p->rect);
+#ifdef ACT_PROBE
+				QueryPerformanceCounter(&end);
+				p->reply.jsTicks = end.QuadPart - start.QuadPart;
+				p->reply.sampleTicks = js->sample.QuadPart;
+#endif
+				if (ok)
+					++count;
+			} else if (p->action == act::Action::Stop) {
+				ok = js->stop();
+				js.reset();
+			}
+		}
+		p->reply.replyGeneration = p->generation;
+		p->reply.replyFrame = last = p->frame;
+		p->reply.updates = count;
+		p->reply.ended = js && js->ended;
+		p->reply.unsupported = pkg.unsupported;
+		p->reply.ok = ok;
+		if (!SetEvent(handle(3)))
+			return 4;
+		if (!ok)
+			return 5;
+	}
+	return 6;
+}
