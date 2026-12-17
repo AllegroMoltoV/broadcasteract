@@ -1,0 +1,30 @@
+name: Crash report / クラッシュ報告
+description: OBS Studio closes unexpectedly while using Broadcasteract. / 使用中にOBS Studioが異常終了する
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Do not attach full logs or crash dumps. Share only relevant lines after removing names, personal file paths, private URLs, and stream keys.
+
+        この報告は公開されます。ログ全文やクラッシュダンプの添付を避け、氏名、個人情報を含むパス、非公開URL、配信キーを削除してから必要な行だけを共有してください。
+  - type: input
+    id: versions
+    attributes:
+      label: Versions / 使用したバージョン
+      description: Windows, OBS Studio, Broadcasteract
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and symptoms / 発生時の操作と症状
+      description: Describe the game, input source type, and last action before the crash. / ゲーム、入力ソースの種類、異常終了の直前の操作を記載してください。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy / 公開前の確認
+      options:
+        - label: I checked the report and attachments and removed any personal information and secrets. / 本文と添付ファイルに個人情報や機密情報が残っていないことを確認しました。
+          required: true
