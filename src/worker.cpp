@@ -30,8 +30,10 @@ int main(int argc, char **argv)
 		p->reply.failure = act::Failure::None;
 		if (p->action == act::Action::Load && !generation && p->length < sizeof p->script) {
 			ok = pkg.load(p->script, p->length, p->bank);
-			if (!ok)
+			if (!ok) {
 				p->reply.failure = pkg.failure;
+				p->reply.imageError = pkg.imageError;
+			}
 			if (ok) {
 				generation = p->generation;
 				p->reply.w = pkg.w;

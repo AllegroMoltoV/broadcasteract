@@ -5,28 +5,33 @@
 #include <wrl/client.h>
 #include <mmsystem.h>
 namespace act {
-inline bool png(std::string &src, Asset &a, Bank &b)
+inline bool png(std::string &src, Asset &a, Bank &b, ImageError &error)
 {
+	auto failed = [&](uint32_t step, HRESULT hr) {
+		if (FAILED(hr))
+			error = {step, hr};
+		return FAILED(hr);
+	};
 	using Microsoft::WRL::ComPtr;
 	ComPtr<IWICImagingFactory> factory;
 	ComPtr<IWICStream> stream;
 	ComPtr<IWICBitmapDecoder> decoder;
 	ComPtr<IWICBitmapFrameDecode> frame;
 	ComPtr<IWICFormatConverter> pixels;
-	if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
-	    FAILED(factory->CreateStream(&stream)) ||
-	    FAILED(stream->InitializeFromMemory(reinterpret_cast<BYTE *>(src.data()), DWORD(src.size()))) ||
-	    FAILED(CoCreateInstance(CLSID_WICPngDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) ||
-	    FAILED(decoder->Initialize(stream.Get(), WICDecodeMetadataCacheOnDemand)) ||
-	    FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&a.w, &a.h)) || !a.w || !a.h ||
+	if (failed(1, CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+	    failed(2, factory->CreateStream(&stream)) ||
+	    failed(3, stream->InitializeFromMemory(reinterpret_cast<BYTE *>(src.data()), DWORD(src.size()))) ||
+	    failed(4, CoCreateInstance(CLSID_WICPngDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) ||
+	    failed(5, decoder->Initialize(stream.Get(), WICDecodeMetadataCacheOnDemand)) ||
+	    failed(6, decoder->GetFrame(0, &frame)) || failed(7, frame->GetSize(&a.w, &a.h)) || !a.w || !a.h ||
 	    a.w > maxDimension || a.h > maxDimension || 4ull * a.w * a.h > mediaBytes - b.used)
 		return false;
 	a.kind = Kind::Image;
 	a.size = 4 * a.w * a.h;
-	return SUCCEEDED(factory->CreateFormatConverter(&pixels)) &&
-	       SUCCEEDED(pixels->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
+	return !failed(8, factory->CreateFormatConverter(&pixels)) &&
+	       !failed(9, pixels->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
 					    nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-	       SUCCEEDED(pixels->CopyPixels(nullptr, 4 * a.w, a.size, b.data + b.used));
+	       !failed(10, pixels->CopyPixels(nullptr, 4 * a.w, a.size, b.data + b.used));
 }
 inline bool wav(std::string &src, Asset &a, Bank &b)
 {

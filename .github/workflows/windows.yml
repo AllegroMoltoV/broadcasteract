@@ -39,7 +39,16 @@ jobs:
           path: .tmp/ci/dist/*.zip
           if-no-files-found: error
       - name: Check the game ZIP in the isolated worker
-        run: ./.tmp/ci/probe/Release/worker-test.exe (Resolve-Path .tmp/ci/probe/Release/broadcasteract-worker.exe).Path .tmp/ci/dist/Dodge-It.zip
+        run: |
+          python -c "import zipfile, pathlib; z=zipfile.ZipFile('.tmp/ci/dist/Dodge-It.zip'); imgs=[n for n in z.namelist() if n.endswith('.png')]; assert imgs; [pathlib.Path(f'.tmp/ci/control-{i}.png').write_bytes(z.read(n)) for i,n in enumerate(imgs)]"
+          if ($LASTEXITCODE) { throw 'PNG extraction failed' }
+          $control = 0
+          foreach ($image in Get-ChildItem .tmp/ci/control-*.png) {
+            ./.tmp/ci/probe/Release/worker-test.exe --trusted-png $image.FullName
+            if ($LASTEXITCODE) { $control = $LASTEXITCODE }
+          }
+          ./.tmp/ci/probe/Release/worker-test.exe (Resolve-Path .tmp/ci/probe/Release/broadcasteract-worker.exe).Path .tmp/ci/dist/Dodge-It.zip
+          if ($LASTEXITCODE -or $control) { throw 'Worker comparison failed' }
       - run: ./scripts/portable-obs.ps1 -Work .tmp/ci
       - name: Verify game output in portable OBS
         run: |

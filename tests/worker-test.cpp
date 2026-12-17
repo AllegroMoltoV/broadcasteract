@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define NOMINMAX
 #include "client.hpp"
+#include "decode.hpp"
 #include <cstdio>
 #include <future>
 #include <fstream>
@@ -15,6 +16,13 @@ static bool done(Client &c, bool success)
 	} while (p == Poll::Pending);
 	return p == (success ? Poll::Applied : Poll::Failed);
 }
+static void imageError(ImageError error)
+{
+	const char *steps[] = {"bounds", "factory", "stream", "memory", "decoder", "initialize", "frame",
+			       "size", "converter", "format", "copy"};
+	printf("wic=%s hr=0x%08x ", error.step < std::size(steps) ? steps[error.step] : "unknown", unsigned(error.hr));
+}
+
 // Exercise the ZIP path without the OBS frontend. No script or path goes into logs.
 static int playPackage(const wchar_t *worker, const wchar_t *path)
 {
@@ -28,6 +36,8 @@ static int playPackage(const wchar_t *worker, const wchar_t *path)
 		return 12;
 	}
 	if (!c.submit(Action::Load, 1, 1, nullptr, {}, bytes) || !done(c, true)) {
+		if (c.result.failure == Failure::Png)
+			imageError(c.result.imageError);
 		printf("load=%s detail=%s\n", c.failureReason, c.detail);
 		return 13;
 	}
@@ -41,6 +51,21 @@ static int playPackage(const wchar_t *worker, const wchar_t *path)
 
 int wmain(int argc, wchar_t **argv)
 {
+	// Control with a trusted build fixture only. Never load a game or run scripts here.
+	if (argc == 3 && !wcscmp(argv[1], L"--trusted-png")) {
+		std::ifstream in(std::filesystem::path(argv[2]), std::ios::binary);
+		if (!in || FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
+			return 15;
+		std::string bytes(std::istreambuf_iterator<char>(in), {});
+		auto bank = std::make_unique<Bank>();
+		ImageError error{};
+		bool ok = png(bytes, bank->items[0], *bank, error);
+		CoUninitialize();
+		if (!ok)
+			imageError(error);
+		puts(ok ? "PASS trusted PNG" : "FAIL trusted PNG");
+		return ok ? 0 : 16;
+	}
 	if (argc == 3)
 		return playPackage(argv[1], argv[2]);
 	if (argc != 2)

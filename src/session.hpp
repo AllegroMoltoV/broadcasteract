@@ -78,7 +78,12 @@ struct Batch {
 };
 // Only the parent renders diagnostic text. Never log strings from the worker.
 enum class Failure : uint32_t { None, Zip, Manifest, Png, Wav, Runtime, Eval, Start, Update, Stop, Deadline };
+struct ImageError {
+	uint32_t step;
+	int32_t hr;
+};
 struct Reply {
+	ImageError imageError;
 	Failure failure;
 #ifdef ACT_PROBE
 	int64_t jsTicks, sampleTicks;

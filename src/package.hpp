@@ -13,6 +13,7 @@ struct Package {
 	std::string code, id;
 	std::vector<std::string> names;
 	unsigned w = 0, h = 0;
+	ImageError imageError{};
 	bool load(const char *data, size_t length, Bank &b)
 	{
 		mz_zip_archive z{};
@@ -63,7 +64,7 @@ struct Package {
 				failure = image ? Failure::Png : Failure::Wav;
 				auto &a = b.items[b.count];
 				a.offset = b.used;
-				if (!(image ? png(bytes, a, b) : wav(bytes, a, b)))
+				if (!(image ? png(bytes, a, b, imageError) : wav(bytes, a, b)))
 					return false;
 				++b.count;
 				b.used += a.size;

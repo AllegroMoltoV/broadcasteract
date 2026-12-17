@@ -109,6 +109,7 @@ const char *failureReason = "not-submitted";
 		unsupported = action == Action::Load && copy.unsupported == 1;
 		if (!copy.ok) {
 			detail = rejection(copy.failure);
+			result = copy;
 			return abortRun("rejected");
 		}
 		if (copy.ok != 1 || copy.updates != updates + (action == Action::Update))
