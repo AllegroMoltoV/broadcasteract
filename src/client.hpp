@@ -40,13 +40,14 @@ public:
 	Reply result{};
 	std::unique_ptr<Bank> bank;
 	using Process::start;
+	double elapsedMs() const { return ms(stamp() - sent); }
 	bool busy() const { return pending != 0; }
 	uint64_t inflight() const { return pending; }
 	bool running() const { return active; }
 
 	using Process::failure;
 	using Process::failureAt;
-const char *failureReason = "not-submitted";
+	const char *failureReason = "not-submitted";
 	const char *detail = "none";
 #ifdef ACT_PROBE
 	SIZE_T peakBytes() const

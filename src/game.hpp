@@ -289,12 +289,20 @@ struct Game {
 						stage == Stage::Stopping ? "stop" : "update";
 			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s",
 			     session, operation, client->failureReason, client->detail);
+			if (client->result.failure == Failure::Png) {
+				const auto &error = client->result.imageError;
+				blog(LOG_WARNING, "Broadcasteract session=%llu wic=%s hr=0x%08x", session, error.name(),
+				     unsigned(error.hr));
+			}
 			endRun(3);
 			return;
 		}
 		if (p == Poll::Pending) {
-			if (stage == Stage::Playing && input && tick - submitted >= 4)
+			if (stage == Stage::Playing && input && tick - submitted >= 4) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu pending frame=%llu age=%llu elapsed_ms=%.3f",
+				     session, submitted, tick - submitted, client->elapsedMs());
 				endRun(3);
+			}
 			return;
 		}
 		if (stage == Stage::Stopping) {
@@ -336,6 +344,8 @@ struct Game {
 			if (input) {
 				auto &frame = frameFor(submitted);
 				if (frame.frame != submitted || tick - submitted >= 4) {
+					blog(LOG_WARNING, "Broadcasteract session=%llu expired frame=%llu slot=%llu age=%llu elapsed_ms=%.3f",
+					     session, submitted, frame.frame, tick - submitted, client->elapsedMs());
 					endRun(3);
 					return;
 				}
@@ -353,6 +363,8 @@ struct Game {
 #endif
 			obs_leave_graphics();
 			if (!ok || !sound.play(batch, *client->bank)) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu output=%s frame=%llu", session,
+				     ok ? "audio" : "overlay", submitted);
 				endRun(3);
 				return;
 			}
@@ -681,6 +693,7 @@ struct Game {
 			auto &current = captureTarget();
 			if (!capture(current, w, h, source)) {
 				if (client) {
+					blog(LOG_WARNING, "Broadcasteract session=%llu capture failed frame=%llu", session, tick);
 					endRun(3);
 					return;
 				}
@@ -733,6 +746,8 @@ struct Game {
 						submitted = prev.frame;
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
 								    prev.rect)) {
+							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
+							     session, submitted);
 							endRun(3);
 							return;
 						}

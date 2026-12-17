@@ -78,9 +78,27 @@ struct Batch {
 };
 // Only the parent renders diagnostic text. Never log strings from the worker.
 enum class Failure : uint32_t { None, Zip, Manifest, Png, Wav, Runtime, Eval, Start, Update, Stop, Deadline };
+enum class ImageStep : uint32_t { Bounds, Factory, Stream, Memory, Decoder, Initialize, Frame, Size, Converter, Format, Copy };
 struct ImageError {
-	uint32_t step;
+	ImageStep step;
 	int32_t hr;
+	const char *name() const
+	{
+		switch (step) {
+		case ImageStep::Bounds: return "bounds";
+		case ImageStep::Factory: return "factory";
+		case ImageStep::Stream: return "stream";
+		case ImageStep::Memory: return "memory";
+		case ImageStep::Decoder: return "decoder";
+		case ImageStep::Initialize: return "initialize";
+		case ImageStep::Frame: return "frame";
+		case ImageStep::Size: return "size";
+		case ImageStep::Converter: return "converter";
+		case ImageStep::Format: return "format";
+		case ImageStep::Copy: return "copy";
+		default: return "unknown";
+		}
+	}
 };
 struct Reply {
 	ImageError imageError;

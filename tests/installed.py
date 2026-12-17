@@ -106,7 +106,8 @@ def check(exe, config, work, game, args=()):
                 process.wait()
         for log in (config / "logs").glob("*.txt"):
             for line in log.read_text(encoding="utf8", errors="replace").splitlines():
-                if any(word in line.lower() for word in ("broadcasteract", "act installed", "failed", "error", "leaks")):
+                if any(word in line.lower() for word in ("broadcasteract", "act installed", "failed", "error", "leaks",
+                                                         "windows version:", "running as administrator:", "services.json")):
                     print(line.replace("\u00a0", " "))
     if process.returncode:
         raise RuntimeError(f"OBS exit code {process.returncode}")
