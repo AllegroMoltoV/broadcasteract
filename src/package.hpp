@@ -9,6 +9,7 @@
 namespace act {
 struct Package {
 	bool unsupported = false;
+	Failure failure = Failure::Zip;
 	std::string code, id;
 	std::vector<std::string> names;
 	unsigned w = 0, h = 0;
@@ -59,11 +60,14 @@ struct Package {
 				std::string bytes(size_t(s.m_uncomp_size), 0);
 				if (!mz_zip_reader_extract_to_mem(&z, i, bytes.data(), bytes.size(), 0))
 					return false;
-				auto &a = b.items[b.count++];
+				failure = image ? Failure::Png : Failure::Wav;
+				auto &a = b.items[b.count];
 				a.offset = b.used;
 				if (!(image ? png(bytes, a, b) : wav(bytes, a, b)))
 					return false;
+				++b.count;
 				b.used += a.size;
+				failure = Failure::Zip;
 				names.push_back(key);
 				continue;
 			}
@@ -76,6 +80,7 @@ struct Package {
 		}
 		if (code.empty() || manifest.empty() || !b.valid())
 			return false;
+		failure = Failure::Manifest;
 		std::unique_ptr<json_t, decltype(&json_decref)> root(
 			json_loadb(manifest.data(), manifest.size(), JSON_REJECT_DUPLICATES, nullptr), json_decref);
 		auto get = [&](const char *name) {

@@ -27,8 +27,11 @@ int main(int argc, char **argv)
 	while (WaitForSingleObject(handle(2), INFINITE) == WAIT_OBJECT_0) {
 		bool ok = false;
 		p->reply.batch.count = 0;
+		p->reply.failure = act::Failure::None;
 		if (p->action == act::Action::Load && !generation && p->length < sizeof p->script) {
 			ok = pkg.load(p->script, p->length, p->bank);
+			if (!ok)
+				p->reply.failure = pkg.failure;
 			if (ok) {
 				generation = p->generation;
 				p->reply.w = pkg.w;
@@ -67,6 +70,11 @@ int main(int argc, char **argv)
 				ok = js->stop();
 				js.reset();
 			}
+		}
+		if (!ok && js) {
+			p->reply.failure = p->action == act::Action::Update ? act::Failure::Update
+					   : p->action == act::Action::Stop ? act::Failure::Stop
+									    : js->failure;
 		}
 		p->reply.replyGeneration = p->generation;
 		p->reply.replyFrame = last = p->frame;

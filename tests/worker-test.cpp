@@ -3,6 +3,8 @@
 #include "client.hpp"
 #include <cstdio>
 #include <future>
+#include <fstream>
+#include <filesystem>
 using namespace act;
 static bool done(Client &c, bool success)
 {
@@ -13,8 +15,34 @@ static bool done(Client &c, bool success)
 	} while (p == Poll::Pending);
 	return p == (success ? Poll::Applied : Poll::Failed);
 }
+// Exercise the ZIP path without the OBS frontend. No script or path goes into logs.
+static int playPackage(const wchar_t *worker, const wchar_t *path)
+{
+	std::ifstream in(std::filesystem::path(path), std::ios::binary);
+	if (!in)
+		return 11;
+	std::string bytes(std::istreambuf_iterator<char>(in), {});
+	Client c;
+	if (!c.start(worker)) {
+		printf("launch=%s error=0x%08lx\n", c.failureAt, c.failure);
+		return 12;
+	}
+	if (!c.submit(Action::Load, 1, 1, nullptr, {}, bytes) || !done(c, true)) {
+		printf("load=%s detail=%s\n", c.failureReason, c.detail);
+		return 13;
+	}
+	if (!c.submit(Action::Run, 1, 2) || !done(c, true)) {
+		printf("run=%s detail=%s\n", c.failureReason, c.detail);
+		return 14;
+	}
+	puts("PASS worker Load and Run");
+	return 0;
+}
+
 int wmain(int argc, wchar_t **argv)
 {
+	if (argc == 3)
+		return playPackage(argv[1], argv[2]);
 	if (argc != 2)
 		return 1;
 	// OBS restores independent sources concurrently at startup.
@@ -52,7 +80,7 @@ int wmain(int argc, wchar_t **argv)
 		if (!c.submit(Action::Start, 1, 1, nullptr, {}, code))
 			return 3;
 		if (mode == "timeout") {
-			if (c.poll(0) != Poll::Failed)
+			if (c.poll(0) != Poll::Failed || std::string_view(c.failureReason) != "timeout")
 				return 4;
 			continue;
 		}

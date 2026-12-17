@@ -46,6 +46,13 @@ template<class Packet, bool testGate = false> struct Process {
 	}
 
 	DWORD failure = 0;
+	const char *failureAt = "none";
+	bool fail(const char *operation, DWORD code = GetLastError())
+	{
+		failureAt = operation;
+		failure = code;
+		return false;
+	}
 	Handle map, request, response, gate, job, process;
 	Packet *packet = nullptr;
 	int64_t sent = 0;
@@ -59,18 +66,25 @@ template<class Packet, bool testGate = false> struct Process {
 	{
 		SECURITY_ATTRIBUTES sec{sizeof(sec), nullptr, TRUE};
 		map.h = CreateFileMappingW(INVALID_HANDLE_VALUE, &sec, PAGE_READWRITE, 0, sizeof(Packet), nullptr);
+		if (!map.h)
+			return fail("create-map");
 		request.h = CreateEventW(&sec, FALSE, FALSE, nullptr);
+		if (!request.h)
+			return fail("create-request");
 		response.h = CreateEventW(&sec, FALSE, FALSE, nullptr);
-		if constexpr (testGate)
+		if (!response.h)
+			return fail("create-response");
+		if constexpr (testGate) {
 			gate.h = CreateEventW(&sec, FALSE, FALSE, nullptr);
+			if (!gate.h)
+				return fail("create-gate");
+		}
 		std::vector<HANDLE> list{map.h, request.h, response.h};
 		if constexpr (testGate)
 			list.push_back(gate.h);
-		if (!map.h || !request.h || !response.h || (testGate && !gate.h))
-			return false;
 		packet = static_cast<Packet *>(MapViewOfFile(map.h, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Packet)));
 		if (!packet)
-			return false;
+			return fail("map");
 		const wchar_t name[] = L"Broadcasteract.MaskProbe";
 		PSID sid = nullptr;
 		{
@@ -80,10 +94,8 @@ template<class Packet, bool testGate = false> struct Process {
 			auto hr = CreateAppContainerProfile(name, name, name, nullptr, 0, &sid);
 			if (hr == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))
 				hr = DeriveAppContainerSidFromAppContainerName(name, &sid);
-			if (FAILED(hr)) {
-				failure = hr;
-				return false;
-			}
+			if (FAILED(hr))
+				return fail("appcontainer", hr);
 		}
 		std::unique_ptr<void, decltype(&FreeSid)> release(sid, FreeSid);
 		SECURITY_CAPABILITIES caps{};
@@ -93,21 +105,23 @@ template<class Packet, bool testGate = false> struct Process {
 		std::vector<BYTE> buf(bytes);
 		auto attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buf.data());
 		if (!InitializeProcThreadAttributeList(attrs, 2, 0, &bytes))
-			return false;
+			return fail("attributes");
 		std::unique_ptr<std::remove_pointer_t<decltype(attrs)>, decltype(&DeleteProcThreadAttributeList)>
 			cleanup(attrs, DeleteProcThreadAttributeList);
 		if (!UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, list.data(),
 					       list.size() * sizeof(HANDLE), nullptr, nullptr) ||
 		    !UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps,
 					       sizeof caps, nullptr, nullptr))
-			return false;
+			return fail("handles-or-capabilities");
 		job.h = CreateJobObjectW(nullptr, nullptr);
+		if (!job.h)
+			return fail("create-job");
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
 		limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
 							  JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
 		limits.BasicLimitInformation.ActiveProcessLimit = 1;
 		if (!SetInformationJobObject(job.h, JobObjectExtendedLimitInformation, &limits, sizeof limits))
-			return false;
+			return fail("job-limits");
 		STARTUPINFOEXW si{};
 		si.StartupInfo.cb = sizeof si;
 		si.lpAttributeList = attrs;
@@ -117,7 +131,7 @@ template<class Packet, bool testGate = false> struct Process {
 			cmd += L" " + std::to_wstring(reinterpret_cast<uintptr_t>(h));
 		wchar_t system[MAX_PATH]{};
 		if (!GetWindowsDirectoryW(system, MAX_PATH))
-			return false;
+			return fail("windows-directory");
 		std::wstring env;
 		for (auto key : {L"LOCALAPPDATA"}) {
 			wchar_t value[32768]{};
@@ -130,18 +144,18 @@ template<class Packet, bool testGate = false> struct Process {
 			}
 		}
 		if (env.empty())
-			return false;
+			return fail("localappdata", ERROR_ENVVAR_NOT_FOUND);
 		if (!CreateProcessW(path.c_str(), cmd.data(), nullptr, nullptr, TRUE,
 				    EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
 					    CREATE_NO_WINDOW,
 				    env.data(), system, &si.StartupInfo, &pi)) {
-			failure = GetLastError();
-			return false;
+			return fail("create-process");
 		}
 		process.h = pi.hProcess;
 		Handle thread{pi.hThread};
-		if (!AssignProcessToJobObject(job.h, process.h) || ResumeThread(thread.h) == DWORD(-1)) {
-			failure = GetLastError();
+		bool assigned = AssignProcessToJobObject(job.h, process.h) != 0;
+		if (!assigned || ResumeThread(thread.h) == DWORD(-1)) {
+			fail(assigned ? "resume" : "assign-job");
 			TerminateProcess(process.h, 1);
 			return false;
 		}

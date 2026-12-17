@@ -11,9 +11,26 @@ class Client : private Process<Message> {
 	uint64_t updates = 0;
 	Action action{};
 	bool failed = false, active = false;
-	Poll abortRun()
+	static const char *rejection(Failure f)
+	{
+		switch (f) {
+		case Failure::Zip: return "zip";
+		case Failure::Manifest: return "manifest";
+		case Failure::Png: return "png";
+		case Failure::Wav: return "wav";
+		case Failure::Runtime: return "runtime";
+		case Failure::Eval: return "eval";
+		case Failure::Start: return "start";
+		case Failure::Update: return "update";
+		case Failure::Stop: return "stop";
+		case Failure::Deadline: return "deadline";
+		default: return "unknown";
+		}
+	}
+	Poll abortRun(const char *reason)
 	{
 		failed = true;
+		failureReason = reason;
 		dispose();
 		return Poll::Failed;
 	}
@@ -28,6 +45,9 @@ public:
 	bool running() const { return active; }
 
 	using Process::failure;
+	using Process::failureAt;
+const char *failureReason = "not-submitted";
+	const char *detail = "none";
 #ifdef ACT_PROBE
 	SIZE_T peakBytes() const
 	{
@@ -65,7 +85,7 @@ public:
 		packet->frame = pending = frame;
 		sent = stamp();
 		if (!SetEvent(request.h)) {
-			abortRun();
+			abortRun("signal");
 			return false;
 		}
 		return true;
@@ -77,32 +97,36 @@ public:
 		if (!pending)
 			return Poll::Idle;
 		if (ms(stamp() - sent) >= timeoutMs)
-			return abortRun();
+			return abortRun("timeout");
 		DWORD state = WaitForSingleObject(response.h, 0);
 		if (state == WAIT_TIMEOUT && !exited())
 			return Poll::Pending;
 		if (state != WAIT_OBJECT_0)
-			return abortRun();
+			return abortRun(state == WAIT_TIMEOUT ? "worker-exited" : "wait");
 		const Reply copy = packet->reply;
 		if (!matches(copy))
-			return abortRun();
+			return abortRun("identity");
 		unsupported = action == Action::Load && copy.unsupported == 1;
+		if (!copy.ok) {
+			detail = rejection(copy.failure);
+			return abortRun("rejected");
+		}
 		if (copy.ok != 1 || copy.updates != updates + (action == Action::Update))
-			return abortRun();
+			return abortRun("counter");
 		if (action == Action::Load && (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension ||
 					       !memchr(copy.id, 0, sizeof copy.id)))
-			return abortRun();
+			return abortRun("metadata");
 		if (action == Action::Load) {
 			bank.reset(new Bank);
 			memcpy(bank.get(), &packet->bank, offsetof(Bank, data));
 			if (bank->used > mediaBytes)
-				return abortRun();
+				return abortRun("size");
 			memcpy(bank->data, packet->bank.data, bank->used);
 			if (!bank->valid())
-				return abortRun();
+				return abortRun("assets");
 		}
 		if (!copy.batch.valid(bank.get()) || (action != Action::Update && copy.batch.count))
-			return abortRun();
+			return abortRun("commands");
 		result = copy;
 		updates = copy.updates;
 		active = action != Action::Stop && action != Action::Load;

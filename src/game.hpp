@@ -213,12 +213,16 @@ struct Game {
 	{
 		try {
 			std::ifstream in(std::filesystem::u8path(file), std::ios::binary | std::ios::ate);
-			if (!in || in.tellg() <= 0 || in.tellg() >= std::streamoff(packageCapacity))
+			if (!in || in.tellg() <= 0 || in.tellg() >= std::streamoff(packageCapacity)) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu cannot open game ZIP or invalid size", gen);
 				return {};
+			}
 			std::string bytes(size_t(in.tellg()), '\0');
 			in.seekg(0);
-			if (!in.read(bytes.data(), bytes.size()))
+			if (!in.read(bytes.data(), bytes.size())) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu game ZIP read failed", gen);
 				return {};
+			}
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
 			static std::once_flag prepareFont;
 			std::call_once(prepareFont, [] {
@@ -229,10 +233,18 @@ struct Game {
 			});
 			auto c = std::make_unique<Client>();
 			auto worker = std::filesystem::u8path(bin).parent_path() / L"broadcasteract-worker.exe";
-			if (!c->start(worker.wstring()) || !c->submit(Action::Load, gen, 1, nullptr, {}, bytes))
+			if (!c->start(worker.wstring())) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu launch=%s error=0x%08lx", gen,
+				     c->failureAt, c->failure);
 				return {};
+			}
+			if (!c->submit(Action::Load, gen, 1, nullptr, {}, bytes)) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu load request failed", gen);
+				return {};
+			}
 			return c;
 		} catch (...) {
+			blog(LOG_WARNING, "Broadcasteract session=%llu exception preparing worker", gen);
 			return {};
 		}
 	}
@@ -273,6 +285,10 @@ struct Game {
 #endif
 		auto p = client->poll(3000);
 		if (p == Poll::Failed) {
+			const char *operation = stage == Stage::Loading ? "load" : stage == Stage::Starting ? "start" :
+						stage == Stage::Stopping ? "stop" : "update";
+			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s",
+			     session, operation, client->failureReason, client->detail);
 			endRun(3);
 			return;
 		}
@@ -304,6 +320,7 @@ struct Game {
 				return;
 			}
 			if (!client->submit(Action::Run, session, 2)) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu send-run=%s", session, client->failureReason);
 				endRun(3);
 				return;
 			}

@@ -142,6 +142,7 @@ public:
 		if (rt)
 			JS_FreeRuntime(rt);
 	}
+	Failure failure = Failure::Runtime;
 	bool start(const char *script, size_t size, const char *inputId = nullptr, unsigned canvasW = width,
 		   unsigned canvasH = height)
 	{
@@ -182,6 +183,7 @@ public:
 		JS_FreeValue(ctx, global);
 		if (rc < 0)
 			return false;
+		failure = Failure::Eval;
 		auto result = JS_Eval(ctx, script, size, "main.js", JS_EVAL_TYPE_GLOBAL);
 		if (JS_IsException(result))
 			return false;
@@ -190,12 +192,16 @@ public:
 		auto init = JS_GetPropertyStr(ctx, global, "start");
 		update = JS_GetPropertyStr(ctx, global, "update");
 		JS_FreeValue(ctx, global);
+		failure = Failure::Start;
 		auto started = JS_Call(ctx, init, JS_UNDEFINED, 0, nullptr);
 		JS_FreeValue(ctx, init);
 		if (JS_IsException(started))
 			return false;
 		JS_FreeValue(ctx, started);
-		return JS_IsFunction(ctx, update) && Clock::now() < deadline;
+		if (!JS_IsFunction(ctx, update))
+			return false;
+		failure = Failure::Deadline;
+		return Clock::now() < deadline;
 	}
 	bool step(const Mask &m, Rect r, uint32_t *probeValue = nullptr)
 	{

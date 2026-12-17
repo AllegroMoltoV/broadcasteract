@@ -51,6 +51,9 @@ $env:ACT_PROBE_DIR=(Resolve-Path $Output).Path
 $env:ACT_DODGE=if ($Dodge) {'1'} else {$null}
 if($Dodge){
  Copy-Item -LiteralPath $Dodge -Destination "$Output/dodge.zip"
+ $hash = (Get-FileHash -LiteralPath "$Output/dodge.zip").Hash
+ Write-Output "Dodge It! copy SHA256=$hash"
+ if ($hash -ne (Get-FileHash -LiteralPath $Dodge).Hash) { throw 'Game ZIP copy mismatch' }
  Copy-Item "$build/broadcasteract-worker.exe" "$plugin/broadcasteract-worker.exe"
 }
 $env:ACT_PACKAGES=if ($Packages) {'1'} else {$null}
@@ -85,5 +88,5 @@ if (!$p.WaitForExit(65000)){
 }
 $log=(Get-ChildItem "$config/logs/*.txt" | Sort-Object LastWriteTime -Descending)[0]
 $lines=Get-Content -LiteralPath $log.FullName -Encoding utf8
-$lines -match 'ACT |frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
+$lines -match 'ACT |Running as administrator|services\.json|D3D11 loaded|frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
 if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
