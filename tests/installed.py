@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 
@@ -108,7 +109,7 @@ def check(exe, config, work, game, args=()):
             for line in log.read_text(encoding="utf8", errors="replace").splitlines():
                 if any(word in line.lower() for word in ("broadcasteract", "act installed", "failed", "error", "leaks",
                                                          "windows version:", "running as administrator:", "services.json")):
-                    print(line.replace("\u00a0", " "))
+                    print(line)
     if process.returncode:
         raise RuntimeError(f"OBS exit code {process.returncode}")
 
@@ -116,6 +117,7 @@ def check(exe, config, work, game, args=()):
 if __name__ == "__main__":
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         raise SystemExit("Run only on a GitHub-hosted VM")
+    sys.stdout.reconfigure(encoding="utf-8")
     check(Path(os.environ["ProgramFiles"]) / "obs-studio/bin/64bit/obs64.exe",
           Path(os.environ["APPDATA"]) / "obs-studio", ROOT / ".tmp/installed",
           ROOT / ".tmp/dist/Dodge-It.zip")
