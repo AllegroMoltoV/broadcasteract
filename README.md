@@ -57,16 +57,16 @@ When the target appears, lean in the direction of the arrow and hold that positi
 
 ### Play with your avatar
 
-[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
+[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/Dodge-It.zip)
 
 <details>
 <summary>Verify the downloaded ZIP files (optional)</summary>
 
-Use GitHub CLI to check that both ZIP files were built from `v0.1.0` in this repository. Before extracting the plugin, run these commands in the download folder. If either check fails, stop the installation.
+Use GitHub CLI to check that both ZIP files were built from `v0.1.1` in this repository. Before extracting the plugin, run these commands in the download folder. If either check fails, stop the installation.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
 ```
 
 </details>
@@ -163,16 +163,16 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 ### 自分のアバターで遊ぶ
 
-[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
+[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/Dodge-It.zip)
 
 <details>
 <summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
 
-GitHub CLI で、両方のZIPがこのリポジトリの `v0.1.0` から作られたことを確認できます。展開前に、保存先のフォルダーで次のコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLI で、両方のZIPがこのリポジトリの `v0.1.1` から作られたことを確認できます。展開前に、保存先のフォルダーで次のコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
 ```
 
 </details>
