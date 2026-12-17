@@ -1,10 +1,14 @@
 # Broadcasteract
 
+[![a11v lab](https://a11v.dev/badge.svg)](https://a11v.dev/broadcasteract)
+
 Make your broadcast interactive.
 
 ![An avatar dodges the target in Dodge It! / Dodge It! でアバターが照準を避ける様子](assets/broadcasteract-01.gif)
 
 [English](#english) · [日本語](#日本語)
+
+Also listed on [Plugin Soko-kun](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract?lang=en). / [配信プラグイン倉庫くん](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract) にも掲載しています。
 
 ## English
 
@@ -217,3 +221,11 @@ Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し�
 ### 補足　ポータブル版の配置先
 
 `portable_mode.txt` と同じ階層の `plugins` に `broadcasteract` フォルダーを置いてください。
+
+---
+
+<img src="https://raw.githubusercontent.com/AllegroMoltoV/a11v-dev/main/site/assets/logo-on-light.svg#gh-light-mode-only" alt="a11v lab" width="120"><img src="https://raw.githubusercontent.com/AllegroMoltoV/a11v-dev/main/site/assets/logo-on-dark.svg#gh-dark-mode-only" alt="a11v lab" width="120">
+
+by [a11v lab](https://a11v.dev/broadcasteract).
+
+a11v lab のロゴは、このリポジトリのライセンスの対象外です。 / The a11v lab logo is not covered by this repository's license.
