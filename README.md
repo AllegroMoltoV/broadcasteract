@@ -59,6 +59,18 @@ When the target appears, lean in the direction of the arrow and hold that positi
 
 [Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
 
+<details>
+<summary>Verify the downloaded ZIP files (optional)</summary>
+
+Use GitHub CLI to check that both ZIP files were built from `v0.1.0` in this repository. Before extracting the plugin, run these commands in the download folder. If either check fails, stop the installation.
+
+```powershell
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+```
+
+</details>
+
 1. Close OBS Studio on Windows and extract the Broadcasteract plugin ZIP. Place the `broadcasteract` folder in `C:\ProgramData\obs-studio\plugins`. Keep the Dodge It! game ZIP intact.
 2. Open OBS Studio. In a scene named Avatar, add only your avatar on a transparent background. Adjust its position and scale so the face sits between 25% and 45% of the way down the frame, including the upper edge and excluding the lower edge.
 3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. In its properties, select the Dodge It! game ZIP under `Game ZIP`. Place any background below Broadcasteract in this scene.
@@ -152,6 +164,18 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 ### 自分のアバターで遊ぶ
 
 [Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.0/Dodge-It.zip)
+
+<details>
+<summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
+
+GitHub CLI で、両方のZIPがこのリポジトリの `v0.1.0` から作られたことを確認できます。展開前に、保存先のフォルダーで次のコマンドを実行します。検証に失敗した場合は導入を中止してください。
+
+```powershell
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.0
+```
+
+</details>
 
 1. Windows 版の OBS Studio を終了し、Broadcasteract の本体ZIPを展開します。中の `broadcasteract` フォルダーを `C:\ProgramData\obs-studio\plugins` に置きます。Dodge It! のゲームZIPは展開せずに保存します。
 2. OBS Studio を起動し、「アバター用」シーンに背景が透明なアバターだけを置きます。画面の上から 25% 以上 45% 未満の範囲に顔が入るように位置と大きさを調整します。

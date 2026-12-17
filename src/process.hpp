@@ -140,6 +140,11 @@ template<class Packet, bool testGate = false> struct Process {
 		std::wstring env = L"LOCALAPPDATA=";
 		env += local;
 		env.push_back(0);
+#ifdef ACT_ASAN_DIR
+		// The AppContainer can read the installed runtime, but not necessarily a build-local copy.
+		env += L"PATH=" ACT_ASAN_DIR;
+		env.push_back(0);
+#endif
 		env += L"SystemRoot=";
 		env += system;
 		env.push_back(0);

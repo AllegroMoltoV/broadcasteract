@@ -28,6 +28,9 @@ static int playPackage(const wchar_t *worker, const wchar_t *path)
 		return 12;
 	}
 	if (!c.submit(Action::Load, 1, 1, nullptr, {}, bytes) || !done(c, true)) {
+		DWORD code;
+		if (std::string_view(c.failureReason) == "worker-exited" && GetExitCodeProcess(c.process.h, &code))
+			printf("exit=0x%08lx ", code);
 		if (c.result.failure == Failure::Png)
 			printf("wic=%s hr=0x%08x ", c.result.imageError.name(), unsigned(c.result.imageError.hr));
 		printf("load=%s detail=%s\n", c.failureReason, c.detail);
@@ -43,6 +46,8 @@ static int playPackage(const wchar_t *worker, const wchar_t *path)
 
 int wmain(int argc, wchar_t **argv)
 {
+	// Report loader failures to the test runner without opening a Windows error dialog.
+	SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 	if (argc == 3)
 		return playPackage(argv[1], argv[2]);
 	if (argc != 2)
