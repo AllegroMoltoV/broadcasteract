@@ -130,21 +130,19 @@ template<class Packet, bool testGate = false> struct Process {
 		for (auto h : list)
 			cmd += L" " + std::to_wstring(reinterpret_cast<uintptr_t>(h));
 		wchar_t system[MAX_PATH]{};
-		if (!GetWindowsDirectoryW(system, MAX_PATH))
-			return fail("windows-directory");
-		std::wstring env;
-		for (auto key : {L"LOCALAPPDATA"}) {
-			wchar_t value[32768]{};
-			auto n = GetEnvironmentVariableW(key, value, 32768);
-			if (n && n < 32768) {
-				env += key;
-				env += L"=";
-				env += value;
-				env.push_back(0);
-			}
-		}
-		if (env.empty())
-			return fail("localappdata", ERROR_ENVVAR_NOT_FOUND);
+		auto length = GetWindowsDirectoryW(system, MAX_PATH);
+		if (!length || length >= MAX_PATH)
+			return fail("windows-directory", length ? ERROR_INSUFFICIENT_BUFFER : GetLastError());
+		wchar_t local[32768]{};
+		auto n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
+		if (!n || n >= 32768)
+			return fail("localappdata", n ? ERROR_INSUFFICIENT_BUFFER : GetLastError());
+		std::wstring env = L"LOCALAPPDATA=";
+		env += local;
+		env.push_back(0);
+		env += L"SystemRoot=";
+		env += system;
+		env.push_back(0);
 		if (!CreateProcessW(path.c_str(), cmd.data(), nullptr, nullptr, TRUE,
 				    EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
 					    CREATE_NO_WINDOW,
