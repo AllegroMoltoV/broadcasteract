@@ -36,7 +36,7 @@ for name in ("media", "player", "broken", "exception", "tail", "double", "oversi
         if name in ("player", "timing"):
             m["inputs"] = {"player": {"type": "video"}}
         if name == "broken":
-            m["apiVersion"] = 2
+            m["apiVersion"] = 3
         data = json.dumps(m)
         if name == "duplicate":
             data = '{"width": 640,' + data[1:]
@@ -110,6 +110,34 @@ def png(w, h):
     header = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
             + chunk(b"IDAT", zlib.compress(bytes((4 * w + 1) * h))) + chunk(b"IEND", b""))
+
+
+with zipfile.ZipFile(dest / "combined.zip", "w") as z:
+    z.writestr("manifest.json", json.dumps(dict(manifest, apiVersion=2, inputs={
+        "voice": {"type": "audio"}, "player": {"type": "video", "display": "manual"}})))
+    z.writestr("images/dot.png", b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(b"\0\xff\xff\xff\xff")) + chunk(b"IEND", b""))
+    z.writestr("main.js", """
+    let ball;
+    function start(){
+        physics.createWorld({gravityY:0});
+        ball=physics.createBody({x:800,y:100,radius:10});
+    }
+    function update(){
+        const level=input("voice").levels();
+        if(input("player").alphaAt(300,300)<0.5) throw Error("mask");
+        physics.step();
+        const s=physics.state(ball);
+        draw.save();draw.translate(s.x,s.y);draw.rotate(Math.PI/2);
+        draw.save();draw.scale(2,1);draw.image("dot.png",0,0,40,20);draw.restore();
+        draw.video("player",0,0,128,72);draw.text("A",160,0,36);draw.restore();
+        draw.image("dot.png",20,20,20,20);
+        draw.text([level.available,level.rms,level.peak].join(","),30,600,24);
+        draw.translate(23,34);
+    }
+    function stop(){}
+    """)
 
 
 for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193, 1),

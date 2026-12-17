@@ -14,6 +14,12 @@ class Client : private Process<Message> {
 	static const char *rejection(Failure f)
 	{
 		switch (f) {
+		case Failure::Transform:
+			return "draw: balance save/restore and check finite transform limits";
+		case Failure::Physics:
+			return "physics: check body IDs, parameters and step limits";
+		case Failure::Audio:
+			return "audio: read the declared input during update";
 		case Failure::Zip: return "zip";
 		case Failure::Manifest: return "manifest";
 		case Failure::Png: return "png";
@@ -60,7 +66,7 @@ public:
 	using Process::process;
 #endif
 	bool submit(Action a, uint64_t generation, uint64_t frame, const Mask *mask = nullptr, Rect rect = {},
-		    std::string_view script = {})
+		    std::string_view script = {}, Levels levels = {})
 	{
 		if (failed || !packet || pending || !frame || !generation)
 			return false;
@@ -79,6 +85,7 @@ public:
 			if (!mask)
 				return false;
 			packet->alpha = *mask;
+			packet->levels = levels;
 			packet->rect = rect;
 		}
 		packet->action = action = a;
@@ -115,8 +122,9 @@ public:
 		}
 		if (copy.ok != 1 || copy.updates != updates + (action == Action::Update))
 			return abortRun("counter");
-		if (action == Action::Load && (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension ||
-					       !memchr(copy.id, 0, sizeof copy.id)))
+		if (action == Action::Load &&
+		    (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension || copy.manual > 1 ||
+		     !memchr(copy.audioId, 0, sizeof copy.audioId) || !memchr(copy.id, 0, sizeof copy.id)))
 			return abortRun("metadata");
 		if (action == Action::Load) {
 			bank.reset(new Bank);

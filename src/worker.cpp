@@ -38,11 +38,16 @@ int main(int argc, char **argv)
 				generation = p->generation;
 				p->reply.w = pkg.w;
 				p->reply.h = pkg.h;
+				p->reply.manual = pkg.manual;
+				memcpy(p->reply.audioId, pkg.audioId.c_str(), pkg.audioId.size() + 1);
 				memcpy(p->reply.id, pkg.id.c_str(), pkg.id.size() + 1);
 			}
 		} else if (p->action == act::Action::Run && !js && generation && generation == p->generation &&
 			   !pkg.code.empty()) {
 			js = std::make_unique<act::Runtime>();
+			js->modern = pkg.modern;
+			js->manual = pkg.manual;
+			js->audioId = pkg.audioId;
 			js->names = &pkg.names;
 			js->batch = &p->reply.batch;
 			ok = js->start(pkg.code.c_str(), pkg.code.size(), pkg.id.c_str(), pkg.w, pkg.h);
@@ -60,6 +65,7 @@ int main(int argc, char **argv)
 				LARGE_INTEGER start, end;
 				QueryPerformanceCounter(&start);
 #endif
+				js->levels = p->levels;
 				ok = js->step(p->alpha, p->rect);
 #ifdef ACT_PROBE
 				QueryPerformanceCounter(&end);
@@ -74,9 +80,10 @@ int main(int argc, char **argv)
 			}
 		}
 		if (!ok && js) {
-			p->reply.failure = p->action == act::Action::Update ? act::Failure::Update
-					   : p->action == act::Action::Stop ? act::Failure::Stop
-									    : js->failure;
+			p->reply.failure = js->apiError != act::Failure::None ? js->apiError
+					   : p->action == act::Action::Update ? act::Failure::Update
+					   : p->action == act::Action::Stop   ? act::Failure::Stop
+									      : js->failure;
 		}
 		p->reply.replyGeneration = p->generation;
 		p->reply.replyFrame = last = p->frame;

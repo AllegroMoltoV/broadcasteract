@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define NOMINMAX
 #include "sweep.hpp"
+#include "api2.hpp"
 #include <obs-frontend-api.h>
 #include <psapi.h>
 #include <pdh.h>
@@ -360,6 +361,12 @@ void run()
 			check(waitStatus(2), "player start");
 			Sleep(240);
 		};
+		graphics([&] {
+			fixture->moving = false;
+			fixture->x = 208;
+		});
+		testApi2(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus);
+		graphics([&] { fixture->moving = true; });
 		play("zip1048575.zip", false, 0, 1, 1280);
 		play("edge.zip", false, 0, 1, 8192);
 		play("id_max.zip", true, 0, 1, 8192);
@@ -752,6 +759,14 @@ void installProbe()
 		a->render();
 	};
 	obs_register_source(&i);
+	obs_source_info a{};
+	a.id = "act_tone";
+	a.type = OBS_SOURCE_TYPE_INPUT;
+	a.output_flags = OBS_SOURCE_AUDIO;
+	a.get_name = [](void *) { return "Probe tone"; };
+	a.create = [](obs_data_t *, obs_source_t *s) -> void * { return s; };
+	a.destroy = [](void *) {};
+	obs_register_source(&a);
 	samples.reserve(512);
 	obs_frontend_add_event_callback(
 		[](obs_frontend_event ev, void *) {

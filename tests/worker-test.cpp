@@ -16,7 +16,7 @@ static bool done(Client &c, bool success)
 	return p == (success ? Poll::Applied : Poll::Failed);
 }
 // Exercise the ZIP path without the OBS frontend. No script or path goes into logs.
-static int playPackage(const wchar_t *worker, const wchar_t *path)
+static int playPackage(const wchar_t *worker, const wchar_t *path, int frames)
 {
 	std::ifstream in(std::filesystem::path(path), std::ios::binary);
 	if (!in)
@@ -40,6 +40,26 @@ static int playPackage(const wchar_t *worker, const wchar_t *path)
 		printf("run=%s detail=%s\n", c.failureReason, c.detail);
 		return 14;
 	}
+	if (frames) {
+		Mask mask{};
+		mask.fill(255);
+		double total = 0, worst = 0;
+		for (int i = 0; i < frames; i++) {
+			if (!c.submit(Action::Update, 1, 3 + i, &mask, Rect::fit(1280, 720), {},
+				      Levels{0.25f, 0.5f, 1}) ||
+			    !done(c, true)) {
+				printf("frame=%d detail=%s failure=%s\n", i, c.detail, c.failureReason);
+				return 15;
+			}
+			double elapsed = ms(c.result.jsTicks);
+			total += elapsed;
+			worst = (std::max)(worst, elapsed);
+		}
+		printf("frames=%d mean_ms=%.5f max_ms=%.5f peak_bytes=%zu\n", frames, total / frames, worst,
+		       c.peakBytes());
+		if (!c.submit(Action::Stop, 1, 3 + frames) || !done(c, true))
+			return 16;
+	}
 	puts("PASS worker Load and Run");
 	return 0;
 }
@@ -48,8 +68,8 @@ int wmain(int argc, wchar_t **argv)
 {
 	// Report loader failures to the test runner without opening a Windows error dialog.
 	SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-	if (argc == 3)
-		return playPackage(argv[1], argv[2]);
+	if (argc == 3 || argc == 4)
+		return playPackage(argv[1], argv[2], argc == 4 ? _wtoi(argv[3]) : 0);
 	if (argc != 2)
 		return 1;
 	// OBS restores independent sources concurrently at startup.

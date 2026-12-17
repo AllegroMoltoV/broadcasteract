@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Run fixtures through the real AppContainer ZIP loader, IPC and JS bindings."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+build = Path(sys.argv[1]).resolve()
+inputs = {"camera": {"type": "video", "display": "manual"}, "mic": {"type": "audio"}}
+
+
+def run(name, body, frames=1, fail=None, bindings=inputs):
+    script = """
+    const p=physics;
+    let i=0, a,b, hit=false, bounced=false;
+    function check(x){if(!x) throw Error('check');}
+    function start(){}
+    function update(dt){
+    """ + body + """
+    i++;
+    }
+    function stop(){}
+    """
+    with tempfile.TemporaryDirectory(dir=build) as directory:
+        path = Path(directory) / 'test.zip'
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr('manifest.json', json.dumps(dict(name=name, version="1", author="AllegroMoltoV",
+                       apiVersion=2, width=1280, height=720, inputs=bindings)))
+            z.writestr('main.js', script)
+        result = subprocess.run([build/'worker-test.exe', build/'broadcasteract-worker.exe', path, str(frames)],
+                                capture_output=True, text=True, timeout=30)
+        print(name, result.stdout.strip(), result.stderr.strip(), flush=True)
+        if result.returncode != (fail or 0):
+            raise RuntimeError((name, result.returncode))
+
+
+run("mixed", """
+const m=input("mic").levels();
+check(m.available && m.rms===0.25 && m.peak===0.5);
+draw.save();draw.translate(100,100);draw.rotate(Math.PI/2);draw.save();draw.scale(2,3);
+draw.video("camera",0,0,50,50);
+check(input("camera").alphaAt(10,10)===1);
+draw.restore();draw.restore();draw.text("HUD",0,0,20);
+""", 60)
+run("ball", """
+if(!i){
+ p.createWorld();
+ a=p.createBody({x:200,y:50,radius:20,restitution:1});
+ b=p.createBody({type:'static',x:200,y:350,width:600,height:40});
+ p.setVelocity(a,0,0,1);
+}
+for(const pair of p.step()) if([pair.a,pair.b].includes(a)&&[pair.a,pair.b].includes(b)) hit=true;
+const s=p.state(a);
+if(i===5) check(s.y>65 && s.y<75 && s.angle>0 && s.angularVelocity>0);
+if(s.vy<0) bounced=true;
+if(i===59) check(hit && bounced);
+""",60)
+run("stack", """
+if(!i){
+ p.createWorld();
+ a=p.createBody({type:'kinematic',x:400,y:400,width:300,height:40,friction:1});
+ for(let k=0;k<3;k++) b=p.createBody({x:400,y:350-k*60,width:100,height:60,friction:1});
+}
+if(i===90) {
+ check(Math.abs(p.state(b).y-230)<3);
+ p.setVelocity(a,120,0);
+}
+p.step();
+if(i===119) check(p.state(b).x>450);
+""",120)
+run("reset", """
+p.createWorld({gravityY:0});
+a=p.createBody({radius:10});p.impulse(a,10,0);p.step();
+check(p.state(a).vx>0);p.destroyBody(a);
+try{p.state(a)}catch(e){return}throw Error('stale');
+""",30)
+run("friction", """
+if(!i){
+ p.createWorld();
+ a=p.createBody({x:200,y:90,width:40,height:40,friction:1,vx:200});
+ b=p.createBody({type:"static",x:400,y:130,width:800,height:40,friction:1});
+}
+p.step();
+if(i===29) check(Math.abs(p.state(a).vx)<5);
+""",30)
+run("audioOnly", "check(input('mic').levels().available);", bindings={"mic":{"type":"audio"}})
+run("dense", """
+if(!i){p.createWorld({gravityY:0});for(let k=0;k<64;k++)p.createBody({radius:10});}
+p.step();
+""",120)
+for name, code in {
+    'underflow':'draw.restore()','unbalanced':'draw.save()', 'nan':'draw.rotate(NaN)',
+    'scale':'draw.scale(257,1)', 'depth':'for(let n=0;n<65;n++)draw.save()',
+    'excess':'for(let n=0;n<257;n++)draw.translate(0,0)',
+    'stale':'p.createWorld();a=p.createBody({radius:10});p.createWorld();p.state(a)',
+    'invalid':'p.createWorld();p.createBody({radius:Infinity})',
+    'exhaust':'p.createWorld();for(let j=0;j<65;j++)p.createBody({radius:5})',
+    'duplicate':'p.createWorld();p.step();p.step()',
+    'budget':'p.createWorld();a=p.createBody({radius:1});for(let j=0;j<511;j++)p.state(a)',
+}.items():
+    run(name, code, fail=15)
+run("twoAudio", "", fail=13, bindings={"a":{"type":"audio"}, "b":{"type":"audio"}})

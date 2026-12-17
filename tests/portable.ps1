@@ -64,7 +64,7 @@ if ($Packages) {
  foreach($name in 'invalid','solo','video','loop'){
   $m=@{apiVersion=1;name='試験';author='ACT';version='1';width=640;height=360}
   $verify='game.width!==640'
-  if($name -eq 'invalid'){$m.apiVersion=2}
+  if($name -eq 'invalid'){$m.apiVersion=3}
   if($name -eq 'video'){
    $m.inputs=@{player=@{type='video'}}
    $m.width=1280

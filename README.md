@@ -48,29 +48,28 @@ The game creator defines `player` as the input ID. The broadcaster selects an in
 
 ### Share a game
 
-Define the game name and video input in the manifest, `manifest.json`, and write the game logic in `main.js`. Package both files with your images and sound effects in a game ZIP. Broadcasters can switch games by selecting a file under `Game ZIP` in OBS.
+Define the game name and inputs in the manifest, `manifest.json`, and write the game logic in `main.js`. Package both files with your images and sound effects in a game ZIP. Broadcasters can switch games by selecting a file under `Game ZIP` in OBS.
 
 ### Sample game — Dodge It!
 
 In Dodge It!, move your body on camera or move your avatar to dodge the target.
 
 [Watch Dodge It! gameplay on YouTube](https://youtu.be/xjeEChTD8cA)
-<!-- Link the text above after the video is uploaded. -->
 
 When the target appears, lean in the direction of the arrow and hold that position until the large ring finishes shrinking. About one second after the third warning beep, you score a point if opacity at the center of the target is below 50%.
 
 ### Play with your avatar
 
-[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/Dodge-It.zip)
+[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.0/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.0/Dodge-It.zip)
 
 <details>
 <summary>Verify the downloaded ZIP files (optional)</summary>
 
-Use GitHub CLI to check that both ZIP files were built from `v0.1.1` in this repository. Before extracting the plugin, run these commands in the download folder. If either check fails, stop the installation.
+Use GitHub CLI to check that both ZIP files were built from `v0.2.0` in this repository. Before extracting the plugin, run these commands in the download folder. If either check fails, stop the installation.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.0
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.0
 ```
 
 </details>
@@ -85,7 +84,7 @@ gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --sourc
 
 ### Game development limits
 
-- Each game can declare zero or one video input.
+- Each game can declare one optional video input and, with API version 2, one optional audio input. Select a microphone or media source under `Audio input` in OBS. The game receives volume levels only.
 - Game time advances by 1/30 second per game update. Normally, the game updates every frame at 30 fps and every other frame at 60 fps. Skipped updates are never replayed, so game time can fall behind real time under load.
 - Opacity is sampled on a 320 × 180 grid. Thin outlines and small holes may go undetected.
 
@@ -106,11 +105,11 @@ You may use the author's gameplay GIF at the top of this page commercially and r
 
 ### Release notes
 
-The initial release supports video-based collision detection, image and text rendering, and sound effects.
+Version 0.2.0 adds 2D physics, audio levels and drawing transforms. Use API version 2 for these features. Existing API version 1 games, including Dodge It!, still work. [API reference](docs/reference/api2.md) · [Examples](docs/tutorial/api2.md)
 
 ### Test environment
 
-We tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
+We tested version 0.2.0 in portable OBS Studio 33.0.3 on Windows 11 x64. For the 0.1 series, we tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
 
 ### Appendix — Portable installation
 
@@ -154,29 +153,28 @@ function stop() {}
 
 ### ゲームを配布する
 
-ゲームの名前と映像入力をマニフェスト `manifest.json` に、ゲームの動作を `main.js` に記述します。この 2 ファイルを画像や効果音と一緒にゲームZIPにまとめて配布します。配信者は OBS の「ゲームZIP」でファイルを選んでゲームを切り替えられます。
+ゲームの名前と入力をマニフェスト `manifest.json` に、ゲームの動作を `main.js` に記述します。この 2 ファイルを画像や効果音と一緒にゲームZIPにまとめて配布します。配信者は OBS の「ゲームZIP」でファイルを選んでゲームを切り替えられます。
 
 ### サンプルゲーム「Dodge It!」
 
 Dodge It! は、映像に映った自分の姿やアバターを動かして照準を避けるゲームです。
 
 [Dodge It! のプレイ動画を YouTube で見る](https://youtu.be/xjeEChTD8cA)
-<!-- 動画のアップロード後に上の文をリンクにする。 -->
 
 照準が出たら矢印の方向に体を傾け、大きな輪が縮み切るまでその位置を保ちます。3 回目の予告音から約 1 秒後、照準の中心の不透明度が 50% 未満なら 1 点です。
 
 ### 自分のアバターで遊ぶ
 
-[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.1.1/Dodge-It.zip)
+[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.0/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.0/Dodge-It.zip)
 
 <details>
 <summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
 
-GitHub CLI で、両方のZIPがこのリポジトリの `v0.1.1` から作られたことを確認できます。展開前に、保存先のフォルダーで次のコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLI で、両方のZIPがこのリポジトリの `v0.2.0` から作られたことを確認できます。展開前に、保存先のフォルダーで次のコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.1.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.0
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.0
 ```
 
 </details>
@@ -191,7 +189,7 @@ gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --sourc
 
 ### ゲーム制作時の制約
 
-- 映像入力をゲームごとに 1 つまで指定できます。映像入力を使わないゲームも作れます。
+- 映像入力と、API版2で追加した音声入力を各1件まで指定できます。どちらも省略できます。OBSの「音声入力」でマイクやメディアを選ぶと、ゲームに音量だけが渡ります。
 - ゲーム内時間はゲーム更新 1 回につき 1/30 秒進みます。通常、OBS の出力が 30 fps なら毎フレーム、60 fps なら 2 フレームごとに更新します。見送った更新を補わないため、高負荷時にゲーム内の時間が実時間より遅れる場合があります。
 - 映像の不透明度を 320 × 180 の格子で調べます。細い輪郭や小さな穴を判定できない場合があります。
 
@@ -212,11 +210,11 @@ gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --sourc
 
 ### 更新情報
 
-初回リリースで、映像入力を使った当たり判定、画像と文字の描画、効果音の再生に対応しました。
+0.2.0で2D物理演算、音声入力の音量測定、描画の座標変換を追加しました。新機能にはAPI版2を指定します。Dodge It!を含むAPI版1のゲームも引き続き動作します。[APIリファレンス](docs/reference/api2.md) · [最小例](docs/tutorial/api2.md)
 
 ### 動作確認環境
 
-Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
+0.2.0をWindows 11 x64のポータブル版OBS Studio 33.0.3で検証しました。以下は0.1系の検証結果です。Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
 
 ### 補足　ポータブル版の配置先
 

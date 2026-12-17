@@ -3,12 +3,14 @@
 #include <obs-module.h>
 #include <obs.hpp>
 #include <graphics/vec2.h>
+#include <graphics/matrix4.h>
 #include <mutex>
 #include <atomic>
 #include "mask.hpp"
 #include "fixed-step.hpp"
 #include "client.hpp"
 #include "output.hpp"
+#include "audio-input.hpp"
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -70,10 +72,21 @@ technique Draw {
 }
 )";
 
-static void draw(gs_texture_t *t, Rect r)
+static void draw(gs_texture_t *t, Rect r, const Transform *m = nullptr)
 {
 	auto fx = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 	gs_matrix_push();
+	if (m && (m->a != 1 || m->b || m->c || m->d != 1 || m->x || m->y)) {
+		matrix4 mat;
+		matrix4_identity(&mat);
+		mat.x.x = m->a;
+		mat.x.y = m->b;
+		mat.y.x = m->c;
+		mat.y.y = m->d;
+		mat.t.x = m->x;
+		mat.t.y = m->y;
+		gs_matrix_mul(&mat);
+	}
 	gs_matrix_translate3f(r.x, r.y, 0);
 	gs_matrix_scale3f(r.w, r.h, 1);
 	auto image = gs_effect_get_param_by_name(fx, "image");
@@ -134,11 +147,13 @@ struct Game {
 		for (unsigned i = 0; i < batch.count; ++i) {
 			auto &o = batch.ops[i];
 			if (o.kind == Kind::Image)
-				draw(overlay.images[o.id], o.r);
+				draw(overlay.images[o.id], o.r, &o.transform);
+			if (o.kind == Kind::Video && manual && visible)
+				draw(gs_texrender_get_texture(visible->image), o.r, &o.transform);
 			if (o.kind == Kind::Text && o.text[0]) {
 				auto t = overlay.labels[i].texture;
-				draw(t,
-				     {o.r.x, o.r.y, float(gs_texture_get_width(t)), float(gs_texture_get_height(t))});
+				draw(t, {o.r.x, o.r.y, float(gs_texture_get_width(t)), float(gs_texture_get_height(t))},
+				     &o.transform);
 			}
 		}
 #ifdef ACT_PROBE
@@ -183,19 +198,24 @@ struct Game {
 	std::unique_ptr<Client> client;
 	enum class Stage { Idle, Loading, Starting, Playing, Stopping };
 	Stage stage = Stage::Idle;
-	std::string path, uuid;
+	std::string path, uuid, audioUuid;
+	std::unique_ptr<AudioInput> meter;
+	Levels measure() { return meter ? meter->take() : Levels{}; }
 	enum class Command { None, Start, Stop, Reload };
 	std::atomic<Command> command{Command::None};
 	std::mutex infoLock;
-	std::string inputId;
+	std::string inputId, audioId;
+	bool manual = false;
 	bool unsupported = false;
 	bool loadError = false, queuedRun = false;
 	void publish(unsigned value, bool error = false)
 	{
 		{
 			std::lock_guard guard(infoLock);
-			if (error)
+			if (error) {
 				inputId.clear();
+				audioId.clear();
+			}
 			unsupported = error && client && client->unsupported;
 			loadError = error;
 			status = value;
@@ -250,6 +270,7 @@ struct Game {
 	}
 	void endRun(unsigned reason)
 	{
+		meter.reset();
 		bool loadFailed = stage == Stage::Loading && reason == 3;
 		sound.stop();
 		overlay.clear();
@@ -314,6 +335,8 @@ struct Game {
 			{
 				std::lock_guard guard(infoLock);
 				inputId = r.id;
+				audioId = r.audioId;
+				manual = r.manual != 0;
 			}
 			canvasW = r.w;
 			canvasH = r.h;
@@ -326,6 +349,10 @@ struct Game {
 			if (!wantsRun) {
 				endRun(1);
 				return;
+			}
+			if (r.audioId[0]) {
+				meter = std::make_unique<AudioInput>();
+				meter->attach(owner, audioUuid);
 			}
 			if (!client->submit(Action::Run, session, 2)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu send-run=%s", session, client->failureReason);
@@ -394,7 +421,7 @@ struct Game {
 				return;
 			if (cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den)) {
 				static const Mask empty{};
-				if (!client->submit(Action::Update, session, tick + 3, &empty))
+				if (!client->submit(Action::Update, session, tick + 3, &empty, {}, {}, measure()))
 					endRun(3);
 			}
 		}
@@ -479,6 +506,7 @@ struct Game {
 			run = obs_data_get_bool(settings, "running");
 #endif
 		auto selected = std::string(obs_data_get_string(settings, "input"));
+		auto soundId = std::string(obs_data_get_string(settings, "audioInput"));
 		if (!file.empty() || !path.empty()) {
 			if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
 				queuedRun = run;
@@ -489,9 +517,16 @@ struct Game {
 			}
 			queued.reset();
 			if (!run && stage == Stage::Playing && file == path && selected == uuid) {
+				if (meter && soundId != audioUuid) {
+					audioUuid = soundId;
+					meter->attach(owner, audioUuid);
+					return;
+				}
 				stopping = true;
 				return;
 			}
+			meter.reset();
+			audioUuid = soundId;
 			sound.stop();
 			overlay.clear();
 			client.reset();
@@ -503,7 +538,10 @@ struct Game {
 				reset();
 			if (file != path) {
 				std::lock_guard guard(infoLock);
-				inputId.clear();
+				{
+					inputId.clear();
+					audioId.clear();
+				}
 			}
 			path = file;
 			uuid = selected;
@@ -670,6 +708,8 @@ struct Game {
 			return;
 		auto w = obs_source_get_width(source), h = obs_source_get_height(source);
 		if (preview) {
+			if (manual || stage == Stage::Loading)
+				return;
 			if (w && h) {
 				auto r = Rect::fit(w, h, canvasW.load(), canvasH.load());
 				gs_matrix_push();
@@ -745,7 +785,7 @@ struct Game {
 					if (!client->busy()) {
 						submitted = prev.frame;
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
-								    prev.rect)) {
+								    prev.rect, {}, measure())) {
 							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
 							     session, submitted);
 							endRun(3);
@@ -780,12 +820,12 @@ struct Game {
 			if (auto row = channel->find(tick))
 				row->displayed = visible->frame;
 #endif
-		if (!visible && !path.empty() && last == tick && !obs_source_removed(source)) {
+		if (!manual && !visible && !path.empty() && last == tick && !obs_source_removed(source)) {
 			auto &fresh = frameFor(tick);
 			if (fresh.frame == tick && fresh.image)
 				draw(gs_texrender_get_texture(fresh.image), fresh.rect);
 		}
-		if (visible && !obs_source_removed(source))
+		if (!manual && visible && !obs_source_removed(source))
 			draw(gs_texrender_get_texture(visible->image), visible->rect);
 		if (visible && !obs_source_removed(source))
 			drawOverlay();
