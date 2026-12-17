@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+#include <util/platform.h>
+namespace act
+{
+template <typename Check, typename Graphics, typename Click, typename Wait>
+void testApi2(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
+	      Graphics graphics, Click click, Wait wait)
+{
+	AudioWindow window;
+	window.channels = 1;
+	float impulse[1024]{};
+	audio_data samples{};
+	samples.frames = 1024;
+	samples.data[0] = reinterpret_cast<uint8_t *>(impulse);
+	AudioWindow::receive(&window, nullptr, &samples, false);
+	auto silence = window.take();
+	check(silence.available && !silence.peak && !silence.rms && !window.take().available, "silence and gap");
+	impulse[5] = -0.5f;
+	AudioWindow::receive(&window, nullptr, &samples, false);
+	impulse[5] = 0;
+	for (int i = 0; i < 3; i++)
+		AudioWindow::receive(&window, nullptr, &samples, false);
+	auto pulse = window.take();
+	check(pulse.peak == 0.5f && pulse.rms == 0.5f / 64, "short pulse across four blocks");
+	window.channels = 2;
+	float right[1024]{};
+	right[10] = 1;
+	samples.data[1] = reinterpret_cast<uint8_t *>(right);
+	AudioWindow::receive(&window, nullptr, &samples, false);
+	auto stereo = window.take();
+	check(stereo.peak == 1 && fabs(stereo.rms - 1 / sqrt(2048.)) < 1e-6, "stereo channel energy");
+	for (unsigned k = 0; k <= AudioWindow::size; k++)
+		AudioWindow::receive(&window, nullptr, &samples, false);
+	check(!window.take().available, "audio backlog rejected");
+	auto one = obs_source_create("act_tone", "First signal", nullptr, nullptr);
+	auto two = obs_source_create("act_tone", "Second signal", nullptr, nullptr);
+	if (!one || !two) {
+		check(false, "create signal");
+		obs_source_release(one);
+		obs_source_release(two);
+		return;
+	}
+	auto assign = [&](obs_source_t *audio) {
+		auto settings = obs_data_create();
+		obs_data_set_string(settings, "package", file.c_str());
+		obs_data_set_string(settings, "input", obs_source_get_uuid(input));
+		obs_data_set_string(settings, "audioInput", obs_source_get_uuid(audio));
+		obs_source_update(source, settings);
+		obs_data_release(settings);
+		Sleep(300);
+	};
+	auto pixels = [&](bool playing) {
+		graphics([&] {
+			obs_enter_graphics();
+			gs_texrender_t *out = nullptr;
+			auto stage = gs_stagesurface_create(1280, 720, GS_RGBA);
+			bool valid = false;
+			if (stage && begin(out, 1280, 720)) {
+				obs_source_video_render(source);
+				gs_texrender_end(out);
+				gs_stage_texture(stage, gs_texrender_get_texture(out));
+				uint8_t *data;
+				uint32_t stride;
+				if (gs_stagesurface_map(stage, &data, &stride)) {
+					auto alpha = [&](unsigned x, unsigned y) {
+						return data[y * stride + 4 * x + 3] > 128;
+					};
+					valid = !alpha(300, 300) && alpha(790, 170) == playing &&
+						alpha(770, 130) == playing && alpha(30, 30) == playing &&
+						!alpha(810, 110);
+					unsigned ink = 0;
+					for (unsigned x = 740; x < 800; x++)
+						for (unsigned y = 260; y < 320; y++)
+							ink += alpha(x, y);
+					valid &= (ink > 0) == playing;
+					blog(LOG_INFO, "ACT pixels original=%d rotated=%d video=%d hud=%d text=%u",
+					     alpha(300, 300), alpha(790, 170), alpha(770, 130), alpha(30, 30), ink);
+					gs_stagesurface_unmap(stage);
+				}
+			}
+			if (stage)
+				gs_stagesurface_destroy(stage);
+			if (out)
+				gs_texrender_destroy(out);
+			obs_leave_graphics();
+			check(valid, playing ? "transformed output and fixed HUD" : "manual video hidden");
+		});
+	};
+	// Compare exactly the same PCM blocks on the OBS mix with and without a listener.
+	obs_set_output_source(2, one);
+	obs_source_set_audio_mixers(one, 1);
+	auto output = [&] {
+		struct Result {
+			unsigned count = 0;
+			float peak = 0;
+		} result;
+		auto read = +[](void *ptr, size_t, audio_data *d) {
+			auto &r = *static_cast<Result *>(ptr);
+			const auto x = reinterpret_cast<float *>(d->data[0]);
+			for (unsigned i = 0; i < d->frames; i++) {
+				r.count += std::abs(x[i]) > 0.0001f;
+				r.peak = std::max(r.peak, std::abs(x[i]));
+			}
+		};
+		obs_add_raw_audio_callback(0, nullptr, read, &result);
+		float block[1024]{};
+		obs_source_audio data{};
+		data.samples_per_sec = 48000;
+		data.frames = 1024;
+		data.speakers = SPEAKERS_STEREO;
+		data.format = AUDIO_FORMAT_FLOAT_PLANAR;
+		data.data[0] = data.data[1] = reinterpret_cast<uint8_t *>(block);
+		auto t = os_gettime_ns();
+		for (int i = 0; i < 16; i++) {
+			std::fill_n(block, 1024, (i >= 4 && i < 8) ? 0.25f : 0.f);
+			data.timestamp = t + uint64_t(i) * 1024 * 1000000000 / 48000;
+			obs_source_output_audio(one, &data);
+			Sleep(21);
+		}
+		Sleep(350);
+		obs_remove_raw_audio_callback(0, read, &result);
+		blog(LOG_INFO, "ACT existing mix samples=%u peak=%f", result.count, result.peak);
+		return result;
+	};
+	auto baseline = output();
+	assign(one);
+	auto props = obs_source_properties(source);
+	auto list = obs_properties_get(props, "audioInput");
+	bool offered = false, cycle = false;
+	if (list)
+		for (size_t i = 0; i < obs_property_list_item_count(list); ++i) {
+			std::string uuid = obs_property_list_item_string(list, i);
+			offered |= uuid == obs_source_get_uuid(one);
+			cycle |= uuid == obs_source_get_uuid(source);
+		}
+	obs_properties_destroy(props);
+	check(offered && !cycle && !validAudio(source, source), "audio selector");
+	pixels(false);
+	click("start");
+	check(wait(2), "combined start");
+	Sleep(250);
+	pixels(true);
+	auto playing = output();
+	check(baseline.count == 4096 && baseline.peak == 0.25f && playing.count == baseline.count &&
+		  playing.peak == baseline.peak,
+	      "existing mix unchanged");
+	obs_set_output_source(2, nullptr);
+	std::atomic<bool> received = false;
+	auto signal = [&](obs_source_t *s, float value, bool mute) {
+		received = false;
+		graphics([&] {
+			game->observe = [&, value, mute] {
+				if (game->overlay.batch.count != 5)
+					return;
+				auto text = game->overlay.batch.ops[4].text;
+				if (!strcmp(text, mute		  ? "true,0,0"
+						  : value == 0.5f ? "true,0.5,0.5"
+								  : "true,0.25,0.25"))
+					received = true;
+			};
+		});
+		obs_source_set_muted(s, mute);
+		obs_source_set_volume(s, 0.5f);
+		float samples[1024];
+		std::fill_n(samples, 1024, value);
+		obs_source_audio data{};
+		data.samples_per_sec = 48000;
+		data.frames = 1024;
+		data.speakers = SPEAKERS_STEREO;
+		data.format = AUDIO_FORMAT_FLOAT_PLANAR;
+		data.data[0] = data.data[1] = reinterpret_cast<uint8_t *>(samples);
+		for (int j = 0; j < 10 && !received; j++) {
+			data.timestamp = os_gettime_ns();
+			obs_source_output_audio(s, &data);
+			Sleep(22);
+		}
+		graphics([&] { game->observe = nullptr; });
+		check(received, mute ? "muted signal" : "pre-fader signal");
+	};
+	auto first = os_gettime_ns();
+	signal(one, 0.5f, false);
+	blog(LOG_INFO, "ACT signal observed within %llu us including polling", (os_gettime_ns() - first) / 1000);
+	signal(one, 0.5f, true);
+	assign(two);
+	signal(two, 0.25f, false);
+	obs_source_release(two);
+	two = nullptr;
+	Sleep(240);
+	graphics([&] {
+		check(game->meter && !game->meter->source && game->overlay.batch.count == 5 &&
+			  !strcmp(game->overlay.batch.ops[4].text, "false,0,0"),
+		      "audio removed");
+	});
+	click("reload");
+	Sleep(350);
+	check(wait(2), "combined reload");
+	graphics([&] {
+		check(game->client && TerminateProcess(game->client->process.h, 7), "terminate isolated test worker");
+	});
+	check(wait(3), "worker exit contained");
+	click("start");
+	check(wait(2), "restart after worker exit");
+	click("stop");
+	check(wait(0), "combined stop");
+	pixels(false);
+	graphics([&] { check(!game->meter, "capture released"); });
+	obs_source_release(one);
+	obs_source_release(two);
+}
+} // namespace act

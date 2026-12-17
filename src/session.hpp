@@ -8,7 +8,7 @@ constexpr unsigned packageCapacity = 1024 * 1024, inputCapacity = 128, maxDimens
 enum class Action : uint32_t { Load, Run, Start, Update, Stop };
 // Provisional budgets for the media integration tests.
 constexpr unsigned maxAssets = 32, mediaBytes = 8 * 1024 * 1024, maxOps = 64, maxVoices = 8;
-enum class Kind : uint32_t { Image, Text, Sound };
+enum class Kind : uint32_t { Image, Text, Sound, Video };
 struct Asset {
 	Kind kind;
 	uint32_t offset, size, w, h; // PCM uses sample rate and channel count.
@@ -40,7 +40,22 @@ struct Bank {
 		return cursor == used;
 	}
 };
+struct Transform {
+	float a = 1, b = 0, c = 0, d = 1, x = 0, y = 0;
+	bool valid() const
+	{
+		for (float v : {a, b, c, d})
+			if (!(v >= -256 && v <= 256))
+				return false;
+		return x >= -65536 && x <= 65536 && y >= -65536 && y <= 65536;
+	}
+};
+struct Levels {
+	float rms, peak;
+	uint32_t available;
+};
 struct Op {
+	Transform transform;
 	Kind kind;
 	unsigned id;
 	Rect r;
@@ -57,7 +72,10 @@ struct Batch {
 		for (unsigned i = 0; i < count; ++i) {
 			auto &o = ops[i];
 			auto r = o.r;
-			if (o.kind != Kind::Text && (!b || o.id >= b->count || b->items[o.id].kind != o.kind))
+			if (!o.transform.valid())
+				return false;
+			if (o.kind != Kind::Video && o.kind != Kind::Text &&
+			    (!b || o.id >= b->count || b->items[o.id].kind != o.kind))
 				return false;
 			if (o.kind == Kind::Sound) {
 				if (++voices > maxVoices)
@@ -70,14 +88,30 @@ struct Batch {
 			if (o.kind == Kind::Text) {
 				if (r.w > 256 || !memchr(o.text, 0, sizeof o.text))
 					return false;
-			} else if (o.kind != Kind::Image || !(r.h > 0 && r.h <= maxDimension))
+			} else if ((o.kind != Kind::Video && o.kind != Kind::Image) ||
+				   !(r.h > 0 && r.h <= maxDimension))
 				return false;
 		}
 		return true;
 	}
 };
 // Only the parent renders diagnostic text. Never log strings from the worker.
-enum class Failure : uint32_t { None, Zip, Manifest, Png, Wav, Runtime, Eval, Start, Update, Stop, Deadline };
+enum class Failure : uint32_t {
+	None,
+	Zip,
+	Manifest,
+	Png,
+	Wav,
+	Runtime,
+	Eval,
+	Start,
+	Update,
+	Stop,
+	Deadline,
+	Transform,
+	Physics,
+	Audio
+};
 enum class ImageStep : uint32_t { Bounds, Factory, Stream, Memory, Decoder, Initialize, Frame, Size, Converter, Format, Copy };
 struct ImageError {
 	ImageStep step;
@@ -109,7 +143,8 @@ struct Reply {
 	Batch batch;
 	uint64_t replyGeneration, replyFrame, updates;
 	uint32_t ok, w, h, ended, unsupported;
-	char id[inputCapacity];
+	char id[inputCapacity], audioId[inputCapacity];
+	uint32_t manual;
 };
 struct Message {
 	// Provisional transport capacity for the standalone runtime tests.
@@ -118,6 +153,7 @@ struct Message {
 	uint64_t generation, frame;
 	Action action;
 	Mask alpha;
+	Levels levels;
 	Rect rect;
 	Reply reply;
 	Bank bank;

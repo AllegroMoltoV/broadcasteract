@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Based on obsproject/obs-plugintemplate 3e7d7ac3b5342cd7d9b88890b9c70b472d1520fc
 cmake_minimum_required(VERSION 3.28...3.30)
-project(broadcasteract VERSION 0.1.1 LANGUAGES C CXX)
+project(broadcasteract VERSION 0.2.0 LANGUAGES C CXX)
 find_package(libobs REQUIRED)
 add_library(broadcasteract MODULE src/plugin.cpp)
 target_link_libraries(broadcasteract PRIVATE OBS::libobs)
@@ -18,7 +18,11 @@ if(WIN32)
     URL_HASH SHA256=f640eeed1c91ceee5c26e6d0b939765c906ef46936db2956b169aff5c3726b7e
     EXCLUDE_FROM_ALL)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-  FetchContent_MakeAvailable(quickjs)
+  FetchContent_Declare(box2d
+    URL https://codeload.github.com/erincatto/box2d/zip/refs/tags/v3.1.1
+    URL_HASH SHA256=7c88bef902a118a2933c21027918fea455237a1310e5422daf4640d22ba9a446
+    EXCLUDE_FROM_ALL)
+  FetchContent_MakeAvailable(quickjs box2d)
   FetchContent_Declare(miniz
     URL https://codeload.github.com/richgel999/miniz/zip/refs/tags/3.1.1
     URL_HASH SHA256=5d09f82bcd0a4f65d1480f9e91fee0521cab729dc79606c5540c9af75ed6a006
@@ -36,7 +40,7 @@ if(WIN32)
   unset(CMAKE_MSVC_RUNTIME_LIBRARY)
   target_link_libraries(broadcasteract PRIVATE userenv gdiplus)
   add_executable(broadcasteract-worker src/worker.cpp)
-  target_link_libraries(broadcasteract-worker PRIVATE qjs miniz jansson ole32 windowscodecs winmm)
+  target_link_libraries(broadcasteract-worker PRIVATE qjs box2d miniz jansson ole32 windowscodecs winmm)
   target_include_directories(broadcasteract-worker PRIVATE "${jansson_BINARY_DIR}/include")
   target_compile_features(broadcasteract-worker PRIVATE cxx_std_17)
   set_property(TARGET broadcasteract-worker PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
@@ -59,7 +63,9 @@ if(BROADCASTERACT_PROBE)
   endforeach()
   enable_testing()
   add_test(NAME worker COMMAND worker-test $<TARGET_FILE:broadcasteract-worker>)
-  target_link_libraries(mask-worker PRIVATE qjs)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME game-api COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/api2.py" "$<TARGET_FILE_DIR:worker-test>")
+  target_link_libraries(mask-worker PRIVATE qjs box2d)
   set_property(TARGET mask-worker PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
 endif()
 
@@ -73,7 +79,7 @@ if(MSVC)
     if(NOT EXISTS "${asan_dir}/clang_rt.asan_dynamic-x86_64.dll")
       message(FATAL_ERROR "Install the x64 AddressSanitizer component for this MSVC toolset")
     endif()
-    set_tests_properties(worker PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${asan_dir}")
+    set_tests_properties(worker game-api PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${asan_dir}")
   endif()
   foreach(target IN LISTS act_targets)
     target_compile_options(${target} PRIVATE /GS)

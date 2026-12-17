@@ -8,7 +8,7 @@
 
 README の[プレイ映像](../../assets/broadcasteract-01.gif)を原寸で配布し、倉庫くん用に同じ映像を `.soko-kun/image.gif` に縮小して保存する。掲載用の上限は 1.5 MB、縦横各 4,096 px。倉庫くんがリリースのタグから画像を取得するため、掲載用の画像を本体ZIPに重ねて収録しない。
 
-子プロセスに QuickJS-NG、miniz、Jansson を静的にリンクする。配布物に[第三者の著作権表示とライセンス](../../THIRD_PARTY_NOTICES.txt)を同梱する。依存先の版と SHA-256 を [CMakeLists.txt](../../CMakeLists.txt) で固定する。OBS が提供する libobs と Windows の標準機能である GDI+、WIC、Winmm、Userenv、OLE32 を別途同梱しない。
+子プロセスに QuickJS-NG、miniz、Jansson、Box2D を静的にリンクする。配布物に[第三者の著作権表示とライセンス](../../THIRD_PARTY_NOTICES.txt)を同梱する。依存先の版と SHA-256 を [CMakeLists.txt](../../CMakeLists.txt) で固定する。OBS が提供する libobs と Windows の標準機能である GDI+、WIC、Winmm、Userenv、OLE32 を別途同梱しない。
 
 ## 対象環境と検証
 
