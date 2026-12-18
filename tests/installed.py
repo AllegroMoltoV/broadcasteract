@@ -14,14 +14,22 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare(config, work, game):
+def prepare(config, work, game, balance):
     shots = work / "frames"
     shots.mkdir(parents=True)
-    shutil.copyfile(Path(__file__).with_suffix(".lua"), work / "installed.lua")
-    for side, x in (("left", 400), ("right", 1300)):
-        image = Image.new("RGBA", (1920, 1080))
-        ImageDraw.Draw(image).ellipse((x, 240, x + 240, 550), fill="blue")
-        image.save(work / f"{side}.png")
+    shutil.copyfile(Path(__file__).with_name("balance.lua" if balance else "installed.lua"), work / "installed.lua")
+    if balance:
+        # 40 input pixels map to about 65 game pixels after head tracking.
+        for name, x in [("left", 960), ("clear", None), ("catch", 1000), ("reverse", 550)]:
+            image = Image.new("RGBA", (1920, 1080))
+            if x:
+                ImageDraw.Draw(image).ellipse((x - 155, 180, x + 155, 620), fill="blue")
+            image.save(work / f"{name}.png")
+    else:
+        for side, x in (("left", 400), ("right", 1300)):
+            image = Image.new("RGBA", (1920, 1080))
+            ImageDraw.Draw(image).ellipse((x, 240, x + 240, 550), fill="blue")
+            image.save(work / f"{side}.png")
     profile = config / "basic/profiles/Act"
     scenes = config / "basic/scenes"
     profile.mkdir(parents=True)
@@ -49,9 +57,8 @@ def prepare(config, work, game):
     (scenes / "Probe.json").write_text(json.dumps(scene), encoding="utf8")
 
 
-def play(process, config, work):
+def frames(process, config, work, *, natural_end=False):
     seen = set()
-    initial = None
     deadline = time.monotonic() + 90
     while process.poll() is None and time.monotonic() < deadline:
         time.sleep(.1)
@@ -64,22 +71,10 @@ def play(process, config, work):
             except OSError:  # OBS writes PNGs asynchronously.
                 continue
             seen.add(path)
-            score = frame.crop((319, 58, 445, 118))
-            if initial is None:
-                # The first yellow beat lights up once a target has been acquired.
-                r, g, b = frame.getpixel((110, 161))
-                if r > b and g > b:
-                    initial = score
-            elif not (work / "stop").exists():
-                # Only CLEAR! has mint letters in the result panel.
-                colors = frame.crop((740, 810, 1180, 920)).getcolors(440 * 110)
-                mint = sum(count for count, (r, g, b) in colors if g > b > r and g > 200)
-                if mint and score.tobytes() != initial.tobytes() and frame.getpixel((1420, 400))[2] > 200:
-                    print("ACT installed CLEAR and score changed", path.name)
-                    (work / "stop").touch()
+            yield frame, path
         for log in (config / "logs").glob("*.txt"):
             text = log.read_text(encoding="utf8", errors="replace")
-            if "Broadcasteract session status=0" in text and not (work / "stop").exists():
+            if not natural_end and "Broadcasteract session status=0" in text and not (work / "stop").exists():
                 raise RuntimeError("Game ended before the first successful dodge")
             if "Broadcasteract session status=4" in text:
                 raise RuntimeError("Game input is missing")
@@ -88,14 +83,78 @@ def play(process, config, work):
     raise RuntimeError(f"Installed game did not complete, {len(seen)} screenshots")
 
 
+def play(process, config, work):
+    initial = None
+    for frame, path in frames(process, config, work):
+        score = frame.crop((319, 58, 445, 118))
+        if initial is None:
+            # The first yellow beat lights up once a target has been acquired.
+            r, g, b = frame.getpixel((110, 161))
+            if r > b and g > b:
+                initial = score
+        elif not (work / "stop").exists():
+            # Only CLEAR! has mint letters in the result panel.
+            colors = frame.crop((740, 810, 1180, 920)).getcolors(440 * 110)
+            mint = sum(count for count, (r, g, b) in colors if g > b > r and g > 200)
+            if mint and score.tobytes() != initial.tobytes() and frame.getpixel((1420, 400))[2] > 200:
+                print("ACT installed CLEAR and score changed", path.name)
+                (work / "stop").touch()
+
+
+def play_balance(process, config, work):
+    # Compare the fixed sprite interiors, not OS-dependent text rasterization.
+    def panel(frame, x, y, color):
+        return all(max(abs(a - b) for a, b in zip(frame.getpixel((x + dx, y)), color)) < 18
+                   for dx in (24, 325))
+
+    step = 0
+    for frame, path in frames(process, config, work, natural_end=True):
+        if step == 6 or (step == 5 and not (work / "restarted").exists()):
+            continue
+        if step == 1:
+            if not panel(frame, 465, 310, (23, 97, 100)):
+                continue
+        elif step == 4:
+            if not panel(frame, 465, 177, (219, 73, 49)):
+                continue
+        else:
+            # Wait for the first marker, otherwise head motion recalibrates the origin.
+            if step == 2:
+                marker = frame.crop((699, 90, 712, 193))
+                if not any(r > 240 and 170 < g < 205 and b < 100 for r, g, b in marker.get_flattened_data()):
+                    continue
+            # At y=510 the centered silhouette ends near x=696; x=710 requires a rightward move.
+            x = 710 if step == 3 else 640
+            r, g, b = frame.getpixel((x, 510))
+            if r > 40 or g > 40 or b < 220:
+                continue
+            score = frame.crop((325, 60, 393, 115)).convert("L").point(lambda c: 255 if c > 190 else 0)
+            if not score.getbbox():
+                continue
+            if step == 0:
+                initial = score.tobytes()
+            elif step == 3:
+                if score.tobytes() == initial:
+                    continue
+            elif score.tobytes() != initial:
+                continue
+        flag = ["hide", "restore", "aim", "spill", "result", "stop"][step]
+        print("ACT installed Balance", flag, path.name)
+        (work / flag).touch()
+        step += 1
+    if step != 6:
+        raise RuntimeError("Missing Balance It! output")
+
+
 def check(exe, config, work, game, args=()):
     if config.exists():
         raise RuntimeError("Refusing to modify an existing OBS profile")
-    prepare(config, work, game)
+    balance = game.name == "Balance-It.zip"
+    prepare(config, work, game, balance)
     process = subprocess.Popen([exe, "--disable-updater", "--disable-shutdown-check", *args],
                                cwd=exe.parent, creationflags=subprocess.CREATE_NO_WINDOW)
     try:
-        play(process, config, work)
+        (play_balance if balance else play)(process, config, work)
     finally:
         if process.poll() is None:
             subprocess.run(["pwsh", "-NoProfile", "-Command",
@@ -120,4 +179,4 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     check(Path(os.environ["ProgramFiles"]) / "obs-studio/bin/64bit/obs64.exe",
           Path(os.environ["APPDATA"]) / "obs-studio", ROOT / ".tmp/installed",
-          ROOT / ".tmp/dist/Dodge-It.zip")
+          ROOT / ".tmp/dist" / {"balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[sys.argv[1]])

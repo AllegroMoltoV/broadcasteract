@@ -1,19 +1,15 @@
-API version 2 adds 2D physics, audio levels and drawing transforms. Replace the entire plugin folder, including the worker. API version 1 games still work.
+Balance It! 1.0.1 joins Dodge It! as an official sample. Use a transparent upper-body video input and move left and right to stack soba baskets. Both games also work with Broadcasteract 0.2.0.
 
-Broadcasteract is an experimental game engine for OBS Studio on Windows x64. Use a video source as game input, play Dodge It! with your avatar, or create a game in JavaScript.
+- Extract only `broadcasteract-windows-x64.zip` to install the plugin.
+- Select `Balance-It.zip` or `Dodge-It.zip` under `Game ZIP`. In Balance It!, check your avatar in the input scene before starting. Manual display hides it while stopped.
 
-- Extract `broadcasteract-windows-x64.zip` and install the enclosed `broadcasteract` folder.
-- Keep `Dodge-It.zip` intact. Select it under `Game ZIP` in the Broadcasteract game source.
-
-[Setup and troubleshooting](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.0/README.md#english)
+[Watch Balance It!](https://youtu.be/cfFiY2ynjLI) · [Setup](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.1/README.md#english)
 
 ---
 
-API版2で2D物理演算、音声入力の音量測定、描画の座標変換を追加しました。子プロセスも含めて本体フォルダーごと更新してください。API版1のゲームも引き続き動作します。
+Dodge It! に続く公式サンプルとしてBalance It! 1.0.1を追加しました。背景が透明な上半身の映像を使い、左右に動いてそばのせいろを積むゲームです。本体0.2.0でも両ゲームを遊べます。
 
-Broadcasteract は Windows x64 版の OBS Studio で動く実験的なゲームエンジンです。映像をゲームの入力に使い、自分のアバターで Dodge It! を遊べます。JavaScript で独自のゲームも作れます。
+- 本体を導入する際に展開するファイルは`broadcasteract-windows-x64.zip`だけです。
+- 「ゲームZIP」で`Balance-It.zip`または`Dodge-It.zip`を選びます。Balance It! は手動表示のため停止中にアバターが見えません。開始前に入力元のシーンで動きを確認してください。
 
-- `broadcasteract-windows-x64.zip` を展開し、中の `broadcasteract` フォルダーを配置します。
-- `Dodge-It.zip` を展開せずに、Broadcasteract のゲームソースの「ゲームZIP」で選びます。
-
-[導入手順とトラブルシューティング](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.0/README.md#日本語)
+[Balance It! のプレイ動画](https://youtu.be/cfFiY2ynjLI) · [導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.1/README.md#日本語)

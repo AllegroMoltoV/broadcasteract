@@ -1,0 +1,9 @@
+{
+  "name": "Balance It!",
+  "author": "AllegroMoltoV",
+  "version": "1.0.1",
+  "apiVersion": 2,
+  "width": 1280,
+  "height": 720,
+  "inputs": { "player": { "type": "video", "display": "manual" } }
+}
