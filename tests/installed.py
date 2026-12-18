@@ -9,7 +9,7 @@ import sys
 import time
 import uuid
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -104,22 +104,46 @@ def frames(process, config, work, *, natural_end=False):
     raise RuntimeError(f"Installed game did not complete, {len(seen)} screenshots")
 
 
+def score_mask(frame, box):
+    return frame.crop(box).convert("L").point(lambda c: 255 if c > 190 else 0)
+
+
+def has_ink(mask):
+    # A solid 3x3 interior ignores isolated pixels and thin antialiasing fringes.
+    return mask.filter(ImageFilter.MinFilter(3)).getbbox() is not None
+
+
+def changed_score(initial, current):
+    # A new numeral adds and removes strokes. A blank panel is not a score.
+    return (has_ink(ImageChops.subtract(current, initial)) and
+            has_ink(ImageChops.subtract(initial, current)))
+
+
+def blue_bounds(frame, box):
+    area = frame.crop(box)
+    blue = ImageChops.subtract(area.getchannel("B"), area.getchannel("R"))
+    return blue.point(lambda b: 255 if b > 195 else 0).filter(ImageFilter.MedianFilter(3)).getbbox()
+
+
 def play(process, config, work):
     initial = None
     for frame, path in frames(process, config, work):
-        score = frame.crop((319, 58, 445, 118))
+        score = score_mask(frame, (319, 58, 445, 118))
         if initial is None:
-            # The first yellow beat lights up once a target has been acquired.
-            r, g, b = frame.getpixel((110, 161))
-            if r > b and g > b:
+            # Only move once the first beat is lit and we have the baseline.
+            r, g, b = ImageStat.Stat(frame.crop((104, 158, 116, 164))).median
+            if r > b and g > b and has_ink(score):
                 initial = score
+                (work / "aim").touch()
         elif not (work / "stop").exists():
             # Only CLEAR! has mint letters in the result panel.
             colors = frame.crop((740, 810, 1180, 920)).getcolors(440 * 110)
             mint = sum(count for count, (r, g, b) in colors if g > b > r and g > 200)
-            if mint and score.tobytes() != initial.tobytes() and frame.getpixel((1420, 400))[2] > 200:
+            if mint and changed_score(initial, score) and blue_bounds(frame, (1380, 360, 1460, 440)):
                 print("ACT installed CLEAR and score changed", path.name)
                 (work / "stop").touch()
+    if initial is None or not (work / "stop").exists():
+        raise RuntimeError("Missing Dodge It! aim or successful dodge")
 
 
 def play_balance(process, config, work):
@@ -130,7 +154,10 @@ def play_balance(process, config, work):
 
     step = 0
     for frame, path in frames(process, config, work, natural_end=True):
-        if step == 6 or (step == 5 and not (work / "restarted").exists()):
+        if step == 6:
+            continue
+        restarted = work / "restarted"
+        if step == 5 and (not restarted.exists() or path.stat().st_mtime_ns < restarted.stat().st_mtime_ns):
             continue
         if step == 1:
             if not panel(frame, 465, 310, (23, 97, 100)):
@@ -144,20 +171,20 @@ def play_balance(process, config, work):
                 marker = frame.crop((699, 90, 712, 193))
                 if not any(r > 240 and 170 < g < 205 and b < 100 for r, g, b in marker.get_flattened_data()):
                     continue
-            # At y=510 the centered silhouette ends near x=696; x=710 requires a rightward move.
-            x = 710 if step == 3 else 640
-            r, g, b = frame.getpixel((x, 510))
-            if r > 40 or g > 40 or b < 220:
+            # Measure the silhouette relative to its initial span, not a single edge pixel.
+            body = blue_bounds(frame, (400, 505, 880, 516))
+            score = score_mask(frame, (325, 60, 393, 115))
+            if not body or not has_ink(score):
                 continue
-            score = frame.crop((325, 60, 393, 115)).convert("L").point(lambda c: 255 if c > 190 else 0)
-            if not score.getbbox():
-                continue
+            center = (body[0] + body[2]) / 2
             if step == 0:
-                initial = score.tobytes()
+                initial = score
+                origin = center
+                radius = (body[2] - body[0]) / 2
             elif step == 3:
-                if score.tobytes() == initial:
+                if center <= origin + radius / 2 or not changed_score(initial, score):
                     continue
-            elif score.tobytes() != initial:
+            elif abs(center - origin) > radius / 2 or has_ink(ImageChops.difference(initial, score)):
                 continue
         flag = ["hide", "restore", "aim", "spill", "result", "stop"][step]
         print("ACT installed Balance", flag, path.name)
@@ -168,8 +195,6 @@ def play_balance(process, config, work):
 
 
 def play_spin(process, config, work):
-    from PIL import ImageChops, ImageStat
-
     # Compare opaque sprite interiors so changing backgrounds don't affect the result.
     templates = {}
     for name, x, y, w, h in (("quiet", 640, 443, 560, 90), ("voice", 640, 443, 560, 90),
@@ -190,16 +215,15 @@ def play_spin(process, config, work):
                 and frame.getpixel((x, y))[1] > 180 and frame.getpixel((x, y))[2] < 130]
 
     phase = "direct"
-    band = []
     for frame, path in frames(process, config, work, natural_end=True):
         cam = frame.crop((912, 505, 1248, 694))
         blue = ImageChops.subtract(cam.getchannel("B"), cam.getchannel("R"))
         bounds = blue.point(lambda b: 255 if b > 195 else 0).getbbox()
         if not bounds:
             continue
-        score = frame.crop((102, 26, 240, 80))
+        score = score_mask(frame, (102, 26, 240, 80))
         before = phase
-        if phase == "direct" and visible("quiet"):
+        if phase == "direct" and visible("quiet") and has_ink(score):
             assert all(abs(a-b) <= 3 for a, b in zip(bounds, (141, 32, 195, 109))), bounds
             zero = score
             phase = "voice"
@@ -207,7 +231,7 @@ def play_spin(process, config, work):
             phase = "attack"
         elif phase == "attack" and visible("rolling") and not visible("dodge"):
             phase = "score"
-        elif phase == "score" and ImageStat.Stat(ImageChops.difference(score, zero)).mean[0] > 1:
+        elif phase == "score" and changed_score(zero, score):
             phase = "wall"
         elif phase == "wall" and visible("dodge") and visible("rolling"):
             phase = "collision"
@@ -216,20 +240,21 @@ def play_spin(process, config, work):
         elif phase == "restart" and visible("quiet"):
             assert all(abs(a-b) <= 3 for a, b in zip(bounds, (169, 47, 209, 105))), bounds
             phase = "left"
-        elif phase == "left" and visible("dodge") and gold(591) and max(gold(591)) < 550:
-            phase = "right"
-        elif phase == "right" and visible("dodge") and gold(591) and min(gold(591)) > 730:
-            stripe = gold(578)
-            if stripe and max(stripe) < min(gold(591)):
-                band.append(min(stripe))
-        elif phase == "right" and band and max(band)-min(band) > 10 and not visible("dodge") and visible("ready"):
-            phase = "passed"
+        elif phase in ("left", "right") and visible("dodge"):
+            pointer, stripe = gold(591), gold(578)
+            if pointer and stripe:
+                if phase == "left" and max(pointer) < min(stripe):
+                    phase = "between walls"
+                elif phase == "right" and min(pointer) > max(stripe):
+                    phase = "clearance"
+        elif phase in ("between walls", "clearance") and not visible("dodge") and visible("ready"):
+            phase = "right" if phase == "between walls" else "passed"
         if phase != before:
             print("ACT installed Spin", before, path.name)
         if phase == "passed" and visible("over"):
             raise RuntimeError("Unexpected collision after evasion")
     if phase != "passed":
-        raise RuntimeError(f"Missing Spin It! output: {phase}, stripe positions {band}")
+        raise RuntimeError(f"Missing Spin It! output: {phase}")
 
 
 def check(exe, config, work, game, args=()):

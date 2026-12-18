@@ -3,6 +3,9 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const code=fs.readFileSync(require("node:path").join(__dirname,"../samples/balance-it/main.js"),"utf8");
 const ctx=vm.createContext({assert,console});
 vm.runInContext(code+ `
+// Keep the post-landing choices reproducible in this VM only.
+let seed=17;
+Math.random=()=>((seed=seed*16807%2147483647)/2147483647);
 const b={x:0,y:0,width:1280,height:720};
 let cx=640;
 player={alphaAt:(x,y)=> ((x-cx)/90)**2+((y-200)/112)**2<=1 || (x>520 && x<750 && y>330) || (x>600 && x<609 && y>32) ? 1:0};

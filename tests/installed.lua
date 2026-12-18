@@ -1,7 +1,12 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local o = obslua
 local started, moved, stopping = false, false, false
-local shots = 0
+local function move_requested()
+    local f = io.open(script_path() .. "aim", "r")
+    if not f then return false end
+    f:close()
+    return true
+end
 local function tick()
     local game = o.obs_get_source_by_name("Game")
     if not game then return end
@@ -18,7 +23,7 @@ local function tick()
             o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
             stopping = true
         else
-            if not moved and shots == 2 then
+            if not moved and move_requested() then
                 local player = o.obs_get_source_by_name("Player")
                 local settings = o.obs_data_create()
                 o.obs_data_set_string(settings, "file", script_path() .. "right.png")
@@ -29,7 +34,6 @@ local function tick()
                 print("ACT installed moved")
             end
             o.obs_frontend_take_screenshot()
-            shots = shots + 1
         end
     elseif stopping and state == "Stopped" then
         print("ACT installed stopped")
