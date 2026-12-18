@@ -13,16 +13,20 @@ local function mark(name)
     assert(io.open(script_path() .. name, "w")):close()
 end
 
+-- Shift the same scene item as a broadcaster would. Moving it off canvas
+-- yields a transparent frame while the input source remains active.
+local offsets = {left = 0, clear = 1280, catch = 27, reverse = -273}
 local current = "left"
 local function position(name)
     if name == current then return end
-    local player = o.obs_get_source_by_name("Player")
-    local settings = o.obs_data_create()
-    o.obs_data_set_string(settings, "file", script_path() .. name .. ".png")
-    o.obs_source_update(player, settings)
-    o.obs_data_release(settings)
-    o.obs_source_release(player)
+    local scene = o.obs_get_source_by_name("Motion")
+    local item = o.obs_scene_find_source(o.obs_scene_from_source(scene), "Player")
+    local pos = o.vec2()
+    pos.x = offsets[name]
+    o.obs_sceneitem_set_pos(item, pos)
+    o.obs_source_release(scene)
     current = name
+    print("ACT installed input " .. name)
 end
 
 local function tick()

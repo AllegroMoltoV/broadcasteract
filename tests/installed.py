@@ -18,13 +18,11 @@ def prepare(config, work, game, balance):
     shots = work / "frames"
     shots.mkdir(parents=True)
     shutil.copyfile(Path(__file__).with_name("balance.lua" if balance else "installed.lua"), work / "installed.lua")
+    width, height = (1280, 720) if balance else (1920, 1080)
     if balance:
-        # 40 input pixels map to about 65 game pixels after head tracking.
-        for name, x in [("left", 960), ("clear", None), ("catch", 1000), ("reverse", 550)]:
-            image = Image.new("RGBA", (1920, 1080))
-            if x:
-                ImageDraw.Draw(image).ellipse((x - 155, 180, x + 155, 620), fill="blue")
-            image.save(work / f"{name}.png")
+        image = Image.new("RGBA", (width, height))
+        ImageDraw.Draw(image).ellipse((537, 120, 743, 413), fill="blue")
+        image.save(work / "left.png")
     else:
         for side, x in (("left", 400), ("right", 1300)):
             image = Image.new("RGBA", (1920, 1080))
@@ -39,7 +37,7 @@ def prepare(config, work, game, balance):
         "[General]\nFirstRun=true\nLanguage=en-US\n[BasicWindow]\nSysTrayEnabled=false\n"
         "[Basic]\nProfile=Act\nProfileDir=Act\nSceneCollection=Probe\nSceneCollectionFile=Probe.json\n")
     (profile / "basic.ini").write_text(
-        "[General]\nName=Act\n[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX=1920\nOutputCY=1080\n"
+        f"[General]\nName=Act\n[Video]\nBaseCX={width}\nBaseCY={height}\nOutputCX={width}\nOutputCY={height}\n"
         "[Output]\nMode=Simple\n[SimpleOutput]\nFilePath=" + shots.as_posix() + "\n", encoding="utf8")
     player = str(uuid.uuid4())
     scene = {
@@ -54,6 +52,13 @@ def prepare(config, work, game, balance):
              "items": [{"name": "Player", "visible": False, "id": 1},
                        {"name": "Game", "visible": True, "id": 2}]}}],
         "modules": {"scripts-tool": [{"path": (work / "installed.lua").as_posix(), "settings": {}}]}}
+    if balance:
+        motion = str(uuid.uuid4())
+        scene["sources"][1]["settings"]["input"] = motion
+        scene["sources"].insert(1, {"id": "scene", "name": "Motion", "uuid": motion,
+                                    "settings": {"id_counter": 1, "items": [
+                                        {"name": "Player", "visible": True, "id": 1}]}})
+        scene["scene_order"].append({"name": "Motion"})
     (scenes / "Probe.json").write_text(json.dumps(scene), encoding="utf8")
 
 
@@ -76,6 +81,8 @@ def frames(process, config, work, *, natural_end=False):
             text = log.read_text(encoding="utf8", errors="replace")
             if not natural_end and "Broadcasteract session status=0" in text and not (work / "stop").exists():
                 raise RuntimeError("Game ended before the first successful dodge")
+            if "Broadcasteract session status=3" in text:
+                raise RuntimeError("Game execution failed")
             if "Broadcasteract session status=4" in text:
                 raise RuntimeError("Game input is missing")
             if (work / "stop").exists() and "ACT installed stopped" in text:
@@ -167,7 +174,7 @@ def check(exe, config, work, game, args=()):
         for log in (config / "logs").glob("*.txt"):
             for line in log.read_text(encoding="utf8", errors="replace").splitlines():
                 if any(word in line.lower() for word in ("broadcasteract", "act installed", "failed", "error", "leaks",
-                                                         "windows version:", "running as administrator:", "services.json")):
+                                                         "adapter", "fps:", "base resolution", "windows version:", "running as administrator:", "services.json")):
                     print(line)
     if process.returncode:
         raise RuntimeError(f"OBS exit code {process.returncode}")
