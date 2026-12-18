@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Based on obsproject/obs-plugintemplate 3e7d7ac3b5342cd7d9b88890b9c70b472d1520fc
 cmake_minimum_required(VERSION 3.28...3.30)
-project(broadcasteract VERSION 0.2.0 LANGUAGES C CXX)
+project(broadcasteract VERSION 0.2.1 LANGUAGES C CXX)
 find_package(libobs REQUIRED)
 add_library(broadcasteract MODULE src/plugin.cpp)
 target_link_libraries(broadcasteract PRIVATE OBS::libobs)

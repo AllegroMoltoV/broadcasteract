@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check the actual release archives, including offline documentation links."""
 from pathlib import Path
+import json
 import posixpath
 import re
 import sys
@@ -36,3 +37,20 @@ with zipfile.ZipFile(dist / 'Dodge-It.zip') as archive:
     for name in ('manifest.json', 'main.js'):
         assert archive.read(name) == (Path('samples/dodge-it') / name).read_bytes()
     print('Game ZIP verified:', len(archive.namelist()), 'files')
+
+
+with zipfile.ZipFile(dist / 'Balance-It.zip') as archive:
+    sample = Path('samples/balance-it')
+    expected = ['manifest.json', 'main.js']
+    for directory, suffix, count in [('images', '*.png', 11), ('audio', '*.wav', 3)]:
+        assets = sorted((sample / directory).glob(suffix))
+        assert len(assets) == count
+        expected.extend(path.relative_to(sample).as_posix() for path in assets)
+    assert archive.namelist() == expected
+    assert archive.comment == Path('LICENSE').read_bytes()
+    manifest = json.loads(archive.read('manifest.json'))
+    assert manifest['apiVersion'] == 2 and manifest['inputs']['player']['display'] == 'manual'
+    assert manifest['author'] == 'AllegroMoltoV'
+    for name in expected:
+        assert archive.read(name) == (sample / name).read_bytes()
+    print('Balance It! verified:', len(expected), 'files')

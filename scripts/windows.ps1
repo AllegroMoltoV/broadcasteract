@@ -11,4 +11,5 @@ foreach ($variant in 'plain','probe') {
 }
 ctest --test-dir "$root/probe" -C Release --output-on-failure --no-tests=error
 & $Python samples/dodge-it/build.py "$root/dist/Dodge-It.zip"
+& $Python samples/balance-it/build.py "$root/dist/Balance-It.zip"
 & $Python scripts/package.py "$root/plain" "$root/dist/broadcasteract-windows-x64.zip"
