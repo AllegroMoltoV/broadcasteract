@@ -26,13 +26,14 @@ jobs:
       - run: ./scripts/obs-sdk.ps1 -Work .tmp/ci
       - run: ./scripts/windows.ps1 -Work .tmp/ci
       - run: node tests/balance.js
+      - run: node tests/spin.js
       - run: python tests/archives.py .tmp/ci
       - name: Match the tag to the plugin version
         if: github.ref_type == 'tag'
         run: |
           $version = Get-Content .tmp/ci/plain/CMakeCache.txt | Where-Object { $_ -match '^CMAKE_PROJECT_VERSION:STATIC=' }
           if (!$version -or $env:GITHUB_REF_NAME -cne "v$($version.Split('=')[1])") { throw 'Version mismatch' }
-      - name: Record checksums for all three ZIPs
+      - name: Record checksums for all four ZIPs
         run: Get-FileHash .tmp/ci/dist/*.zip | Format-List Hash,Path
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -51,7 +52,7 @@ jobs:
   installed:
     strategy:
       matrix:
-        game: [dodge, balance]
+        game: [dodge, balance, spin]
     needs: build
     runs-on: windows-2022
     timeout-minutes: 10
@@ -108,6 +109,7 @@ jobs:
             broadcasteract-windows-x64.zip
             Dodge-It.zip
             Balance-It.zip
+            Spin-It.zip
 
   draft:
     needs: attest
@@ -121,11 +123,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: windows-x64
-      - name: Verify all three files and create an unpublished draft
+      - name: Verify all four files and create an unpublished draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(broadcasteract-windows-x64.zip Dodge-It.zip Balance-It.zip)
+          files=(broadcasteract-windows-x64.zip Dodge-It.zip Balance-It.zip Spin-It.zip)
           for file in "${files[@]}"; do
             gh attestation verify "$file" --repo "$GH_REPO" \
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \

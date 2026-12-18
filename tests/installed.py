@@ -14,12 +14,13 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare(config, work, game, balance):
+def prepare(config, work, game, balance, spin):
     shots = work / "frames"
     shots.mkdir(parents=True)
-    shutil.copyfile(Path(__file__).with_name("balance.lua" if balance else "installed.lua"), work / "installed.lua")
-    width, height = (1280, 720) if balance else (1920, 1080)
-    if balance:
+    script = "spin.lua" if spin else "balance.lua" if balance else "installed.lua"
+    shutil.copyfile(Path(__file__).with_name(script), work / "installed.lua")
+    width, height = (1280, 720) if balance or spin else (1920, 1080)
+    if balance or spin:
         image = Image.new("RGBA", (width, height))
         ImageDraw.Draw(image).ellipse((537, 120, 743, 413), fill="blue")
         image.save(work / "left.png")
@@ -52,13 +53,26 @@ def prepare(config, work, game, balance):
              "items": [{"name": "Player", "visible": False, "id": 1},
                        {"name": "Game", "visible": True, "id": 2}]}}],
         "modules": {"scripts-tool": [{"path": (work / "installed.lua").as_posix(), "settings": {}}]}}
-    if balance:
+    if balance or spin:
+        stage = scene["sources"][-1]["settings"]
+        game_settings = scene["sources"][1]["settings"]
         motion = str(uuid.uuid4())
-        scene["sources"][1]["settings"]["input"] = motion
+        game_settings["input"] = player if spin else motion
         scene["sources"].insert(1, {"id": "scene", "name": "Motion", "uuid": motion,
                                     "settings": {"id_counter": 1, "items": [
                                         {"name": "Player", "visible": True, "id": 1}]}})
         scene["scene_order"].append({"name": "Motion"})
+    if spin:
+        # Loop a continuous stereo tone and gate it in Lua to preserve muted samples.
+        tone = Path(__file__).resolve().with_name("tone.aac")
+        sound = str(uuid.uuid4())
+        sources = scene["sources"]
+        game_settings["audioInput"] = sound
+        stage["items"].append({"name": "Tone", "visible": True, "id": 3})
+        stage["id_counter"] = 3
+        sources.insert(1, {"id": "ffmpeg_source", "name": "Tone", "uuid": sound, "muted": True,
+                           "settings": {"is_local_file": True, "local_file": tone.as_posix(), "looping": True,
+                                        "restart_on_activate": False, "close_when_inactive": False}})
     (scenes / "Probe.json").write_text(json.dumps(scene), encoding="utf8")
 
 
@@ -153,15 +167,81 @@ def play_balance(process, config, work):
         raise RuntimeError("Missing Balance It! output")
 
 
+def play_spin(process, config, work):
+    from PIL import ImageChops, ImageStat
+
+    # Compare opaque sprite interiors so changing backgrounds don't affect the result.
+    templates = {}
+    for name, x, y, w, h in (("quiet", 640, 443, 560, 90), ("voice", 640, 443, 560, 90),
+                              ("rolling", 640, 652, 270, 53), ("over", 640, 306, 640, 156),
+                              ("dodge", 640, 125, 252, 52), ("ready", 640, 652, 270, 53)):
+        with Image.open(ROOT / "samples/spin-it/images" / f"{name}.png") as src:
+            img = src.convert("RGBA").resize((w, h))
+            box = (x-w//2, y-h//2, x-w//2+w, y-h//2+h)
+            templates[name] = img.convert("RGB"), img.getchannel("A").point(lambda a: 255 if a > 244 else 0), box
+
+    def visible(name):
+        sprite, mask, box = templates[name]
+        diff = ImageChops.difference(frame.crop(box), sprite)
+        return sum(ImageStat.Stat(diff, mask).mean) / 3 < 16
+
+    def gold(y):
+        return [x for x in range(440, 840) if frame.getpixel((x, y))[0] > 220
+                and frame.getpixel((x, y))[1] > 180 and frame.getpixel((x, y))[2] < 130]
+
+    phase = "direct"
+    band = []
+    for frame, path in frames(process, config, work, natural_end=True):
+        cam = frame.crop((912, 505, 1248, 694))
+        blue = ImageChops.subtract(cam.getchannel("B"), cam.getchannel("R"))
+        bounds = blue.point(lambda b: 255 if b > 195 else 0).getbbox()
+        if not bounds:
+            continue
+        score = frame.crop((102, 26, 240, 80))
+        before = phase
+        if phase == "direct" and visible("quiet"):
+            assert all(abs(a-b) <= 3 for a, b in zip(bounds, (141, 32, 195, 109))), bounds
+            zero = score
+            phase = "voice"
+        elif phase == "voice" and visible("voice"):
+            phase = "attack"
+        elif phase == "attack" and visible("rolling") and not visible("dodge"):
+            phase = "score"
+        elif phase == "score" and ImageStat.Stat(ImageChops.difference(score, zero)).mean[0] > 1:
+            phase = "wall"
+        elif phase == "wall" and visible("dodge") and visible("rolling"):
+            phase = "collision"
+        elif phase == "collision" and visible("over"):
+            phase = "restart"
+        elif phase == "restart" and visible("quiet"):
+            assert all(abs(a-b) <= 3 for a, b in zip(bounds, (169, 47, 209, 105))), bounds
+            phase = "left"
+        elif phase == "left" and visible("dodge") and gold(591) and max(gold(591)) < 550:
+            phase = "right"
+        elif phase == "right" and visible("dodge") and gold(591) and min(gold(591)) > 730:
+            stripe = gold(578)
+            if stripe and max(stripe) < min(gold(591)):
+                band.append(min(stripe))
+        elif phase == "right" and band and max(band)-min(band) > 10 and not visible("dodge") and visible("ready"):
+            phase = "passed"
+        if phase != before:
+            print("ACT installed Spin", before, path.name)
+        if phase == "passed" and visible("over"):
+            raise RuntimeError("Unexpected collision after evasion")
+    if phase != "passed":
+        raise RuntimeError(f"Missing Spin It! output: {phase}, stripe positions {band}")
+
+
 def check(exe, config, work, game, args=()):
     if config.exists():
         raise RuntimeError("Refusing to modify an existing OBS profile")
     balance = game.name == "Balance-It.zip"
-    prepare(config, work, game, balance)
+    spin = game.name == "Spin-It.zip"
+    prepare(config, work, game, balance, spin)
     process = subprocess.Popen([exe, "--disable-updater", "--disable-shutdown-check", *args],
                                cwd=exe.parent, creationflags=subprocess.CREATE_NO_WINDOW)
     try:
-        (play_balance if balance else play)(process, config, work)
+        (play_spin if spin else play_balance if balance else play)(process, config, work)
     finally:
         if process.poll() is None:
             subprocess.run(["pwsh", "-NoProfile", "-Command",
@@ -186,4 +266,4 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     check(Path(os.environ["ProgramFiles"]) / "obs-studio/bin/64bit/obs64.exe",
           Path(os.environ["APPDATA"]) / "obs-studio", ROOT / ".tmp/installed",
-          ROOT / ".tmp/dist" / {"balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[sys.argv[1]])
+          ROOT / ".tmp/dist" / {"spin": "Spin-It.zip", "balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[sys.argv[1]])

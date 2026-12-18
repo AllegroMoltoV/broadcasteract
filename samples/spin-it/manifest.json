@@ -1,0 +1,5 @@
+{
+  "name": "Spin It!", "version": "1.1.0", "author": "AllegroMoltoV",
+  "apiVersion": 2, "width": 1280, "height": 720,
+  "inputs": {"player":{"type":"video","display":"manual"},"mic":{"type":"audio"}}
+}
