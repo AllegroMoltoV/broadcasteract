@@ -64,6 +64,34 @@ public:
 			       : 0;
 	}
 	using Process::process;
+	int64_t waitStart = 0, waitEnd = 0;
+	int64_t sendTime() const { return sent; }
+	void enableTrace()
+	{
+		if (packet->traceEnabled)
+			return;
+		wchar_t delay[8]{};
+		GetEnvironmentVariableW(L"ACT_AGE_DELAY", delay, 8);
+		packet->traceEnabled = 1;
+		packet->delayMs = !wcscmp(delay, L"40") ? 40 : !wcscmp(delay, L"60") ? 60 : 0;
+	}
+	void snapshot(WorkerMark (&out)[160])
+	{
+		for (size_t i = 0; i < 160; ++i) {
+			auto &m = packet->marks[i];
+			auto read = [](int64_t &x) { return InterlockedCompareExchange64(&x, 0, 0); };
+			auto &r = out[i];
+			r.signalled = read(m.signalled);
+			r.signal = read(m.signal);
+			r.end = read(m.end);
+			r.begin = read(m.begin);
+			r.receive = read(m.receive);
+			r.frame = read(m.frame);
+			r.generation = read(m.generation);
+			if (!r.receive)
+				break;
+		}
+	}
 #endif
 	bool submit(Action a, uint64_t generation, uint64_t frame, const Mask *mask = nullptr, Rect rect = {},
 		    std::string_view script = {}, Levels levels = {})
@@ -106,7 +134,13 @@ public:
 			return Poll::Idle;
 		if (ms(stamp() - sent) >= timeoutMs)
 			return abortRun("timeout");
+#ifdef ACT_PROBE
+		waitStart = stamp();
+#endif
 		DWORD state = WaitForSingleObject(response.h, 0);
+#ifdef ACT_PROBE
+		waitEnd = stamp();
+#endif
 		if (state == WAIT_TIMEOUT && !exited())
 			return Poll::Pending;
 		if (state != WAIT_OBJECT_0)

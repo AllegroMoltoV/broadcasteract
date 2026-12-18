@@ -24,7 +24,24 @@ int main(int argc, char **argv)
 	std::unique_ptr<act::Runtime> js;
 	act::Package pkg{};
 	uint64_t generation = 0, count = 0, last = 0;
+#ifdef ACT_PROBE
+	unsigned traceIndex = 0;
+#endif
 	while (WaitForSingleObject(handle(2), INFINITE) == WAIT_OBJECT_0) {
+#ifdef ACT_PROBE
+		auto mark = p->traceEnabled && p->action == act::Action::Update && traceIndex < 160
+				    ? &p->marks[traceIndex++] : nullptr;
+		auto record = [](int64_t &field, int64_t value) { InterlockedExchange64(&field, value); };
+		auto now = [] { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; };
+		if (mark) {
+			auto received = now();
+			record(mark->generation, p->generation);
+			record(mark->frame, p->frame);
+			record(mark->receive, received);
+			if (traceIndex == 21 && p->delayMs)
+				Sleep(p->delayMs);
+		}
+#endif
 		bool ok = false;
 		p->reply.batch.count = 0;
 		p->reply.failure = act::Failure::None;
@@ -64,11 +81,15 @@ int main(int argc, char **argv)
 				js->sample = {};
 				LARGE_INTEGER start, end;
 				QueryPerformanceCounter(&start);
+				if (mark)
+					record(mark->begin, start.QuadPart);
 #endif
 				js->levels = p->levels;
 				ok = js->step(p->alpha, p->rect);
 #ifdef ACT_PROBE
 				QueryPerformanceCounter(&end);
+				if (mark)
+					record(mark->end, end.QuadPart);
 				p->reply.jsTicks = end.QuadPart - start.QuadPart;
 				p->reply.sampleTicks = js->sample.QuadPart;
 #endif
@@ -91,7 +112,16 @@ int main(int argc, char **argv)
 		p->reply.ended = js && js->ended;
 		p->reply.unsupported = pkg.unsupported;
 		p->reply.ok = ok;
+#ifdef ACT_PROBE
+		if (mark)
+			record(mark->signal, now());
+		BOOL signalled = SetEvent(handle(3));
+		if (mark)
+			record(mark->signalled, signalled ? now() : -1);
+		if (!signalled)
+#else
 		if (!SetEvent(handle(3)))
+#endif
 			return 4;
 		if (!ok)
 			return 5;

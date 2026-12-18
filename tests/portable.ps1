@@ -1,4 +1,4 @@
-param([string]$Dodge, [ValidateSet(30,60)] [int]$Fps, [string]$Output, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
+param([ValidateSet(0,40,60)][int]$Delay=0,[switch]$Age,[switch]$Shots,[switch]$Baseline,[string]$Dodge, [ValidateSet(30,60)] [int]$Fps, [string]$Output, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
 $ErrorActionPreference='Stop'
 $obs=(Resolve-Path -LiteralPath $Portable).Path
 $root=(Resolve-Path -LiteralPath .tmp).Path + [IO.Path]::DirectorySeparatorChar
@@ -48,6 +48,15 @@ ChannelSetup=Stereo
 "@
 Set-Content -LiteralPath "$config/basic/scenes/Probe.json" -Encoding utf8NoBom -Value '{"name":"Probe","sources":[{"name":"Stage","id":"scene","settings":{"items":[]}}],"current_scene":"Stage","current_program_scene":"Stage","scene_order":[{"name":"Stage"}]}'
 $env:ACT_PROBE_DIR=(Resolve-Path $Output).Path
+$env:ACT_AGE_DELAY=if ($Age -and $Delay) {"$Delay"} else {$null}
+$env:ACT_AGE=if ($Age) {'1'} else {$null}
+$env:ACT_SHOTS=if ($Shots) {'1'} else {$null}
+$env:ACT_BASELINE=if ($Baseline) {'1'} else {$null}
+if ($Age) {
+ if (!$Dodge -or !$env:ACT_PROBE_DIR.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { throw 'Age probe requires a local Dodge fixture' }
+ Add-Content -LiteralPath "$config/basic/profiles/Act/basic.ini" -Encoding utf8NoBom -Value "[Output]`nMode=Simple`n[SimpleOutput]`nFilePath=$($env:ACT_PROBE_DIR.Replace('\','/'))"
+}
+$expected=if ($Age) {'ACT PASS still'} else {'ACT PASS lost'}
 $env:ACT_DODGE=if ($Dodge) {'1'} else {$null}
 if($Dodge){
  Copy-Item -LiteralPath $Dodge -Destination "$Output/dodge.zip"
@@ -89,4 +98,4 @@ if (!$p.WaitForExit(65000)){
 $log=(Get-ChildItem "$config/logs/*.txt" | Sort-Object LastWriteTime -Descending)[0]
 $lines=Get-Content -LiteralPath $log.FullName -Encoding utf8
 $lines -match 'ACT |Running as administrator|services\.json|Windows Version:|Loading up D3D11|rendering lag|D3D11 loaded|frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
-if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
+if(($Dodge -and !($lines -match $expected)) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}

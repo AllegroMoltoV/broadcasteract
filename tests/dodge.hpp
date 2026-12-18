@@ -2,6 +2,8 @@
 // Included by the portable integration probe. Observe the public output of the unmodified ZIP.
 void dodgeTests(obs_source_t *source, obs_source_t *input)
 {
+	const bool measureAge = GetEnvironmentVariableW(L"ACT_AGE", nullptr, 0) != 0;
+	const bool shots = GetEnvironmentVariableW(L"ACT_SHOTS", nullptr, 0) != 0;
 	for (auto scenario : {"still", "move", "thin", "alpha", "lost"}) {
 		std::string name = scenario;
 		bool move = name == "move", thin = name == "thin", alpha = name == "alpha", lost = name == "lost";
@@ -10,6 +12,8 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 		float target = 0;
 		uint64_t epoch = 0;
 		graphics([&] {
+			if (measureAge && !GetEnvironmentVariableW(L"ACT_BASELINE", nullptr, 0))
+				game->timeline = std::make_unique<Game::Timeline>();
 			fixture->moving = false;
 			fixture->x = 208;
 			fixture->span = thin ? 4 : 320;
@@ -19,6 +23,11 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 			epoch = game->sound.published.load();
 			game->observe = [&] {
 				auto n = game->completed;
+				if (measureAge && shots && n % 10 == 5) {
+					if (game->timeline)
+						game->row()->shot = stamp();
+					obs_queue_task(OBS_TASK_UI, [](void *) { obs_frontend_take_screenshot(); }, nullptr, false);
+				}
 				auto &batch = game->overlay.batch;
 				peakOps = (std::max)(peakOps, batch.count);
 				if (alpha && n == 15)
@@ -136,5 +145,29 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 					 count == start + (move ? 225 : 135) && (!move || delayed);
 			check(done && valid, scenario);
 		});
+		if (measureAge) {
+			std::unique_ptr<Game::Timeline> data;
+			graphics([&] { data = std::move(game->timeline); });
+			if (data) {
+				LARGE_INTEGER freq;
+				QueryPerformanceFrequency(&freq);
+				std::ofstream file(dir / "ticks.csv");
+				file << "hz,tick,generation,input,slot,submit,applied,start,capture,captured,read,ready,sent,check,checked,shot,status\n";
+				for (auto &t : data->ticks)
+					if (t.tick)
+						file << freq.QuadPart << ',' << t.tick << ',' << t.generation << ',' << t.input
+						     << ',' << t.slot << ',' << t.submit << ',' << t.applied << ',' << t.start
+						     << ',' << t.capture << ',' << t.captured << ',' << t.read << ',' << t.ready
+						     << ',' << t.sent << ',' << t.check << ',' << t.checked << ',' << t.shot
+						     << ',' << t.status << '\n';
+				std::ofstream marks(dir / "worker.csv");
+				marks << "generation,frame,receive,begin,end,signal,signalled\n";
+				for (auto &t : data->worker)
+					if (t.receive)
+						marks << t.generation << ',' << t.frame << ',' << t.receive << ',' << t.begin
+						      << ',' << t.end << ',' << t.signal << ',' << t.signalled << '\n';
+			}
+			break;
+		}
 	}
 }
