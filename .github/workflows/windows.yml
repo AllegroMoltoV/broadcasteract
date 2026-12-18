@@ -48,6 +48,37 @@ jobs:
           foreach ($fps in 30,60) {
             ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/results-$fps" -Dodge .tmp/ci/dist/Dodge-It.zip
           }
+      - name: Compare frame timing on the diagnostic branch
+        if: ${{ !cancelled() && github.head_ref == 'codex/issue-11-frame-trace' }}
+        run: |
+          $failed = @()
+          foreach ($fps in 30,60) {
+            foreach ($mode in 'trace','shot','base') {
+              $out = ".tmp/ci/trace/$mode$fps"
+              try {
+                ./tests/portable.ps1 -Age -Shots:($mode -eq 'shot') -Baseline:($mode -eq 'base') -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output $out -Dodge .tmp/ci/dist/Dodge-It.zip
+                $png = @(Get-ChildItem -LiteralPath $out -Filter '*.png' | Where-Object Name -ne 'icon.png').Count
+                Write-Output "ACT files $mode$fps images=$png"
+                if ($mode -ne 'base') {
+                  $ticks = Import-Csv "$out/ticks.csv"
+                  $marks = Import-Csv "$out/worker.csv"
+                  $shots = @($ticks | Where-Object shot -ne '0').Count
+                  if (!$marks -or $png -ne $shots -or ($mode -eq 'shot' -and !$shots)) { throw "Incomplete observations for $out" }
+                }
+              } catch {
+                Write-Warning $_
+                $failed += $out
+              }
+            }
+          }
+          if ($failed) { throw "Failed probes: $failed" }
+      - name: Keep timing evidence even on a missed deadline
+        if: ${{ !cancelled() && github.head_ref == 'codex/issue-11-frame-trace' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: frame-timing
+          path: .tmp/ci/trace/*/*.csv
+          if-no-files-found: error
 
   installed:
     strategy:

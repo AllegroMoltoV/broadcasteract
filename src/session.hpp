@@ -146,7 +146,17 @@ struct Reply {
 	char id[inputCapacity], audioId[inputCapacity];
 	uint32_t manual;
 };
+#ifdef ACT_PROBE
+// One writer per field. An unfinished marker stays zero if the worker stalls.
+struct WorkerMark {
+	int64_t generation, frame, receive, begin, end, signal, signalled;
+};
+#endif
 struct Message {
+#ifdef ACT_PROBE
+	uint32_t traceEnabled, delayMs;
+	WorkerMark marks[160];
+#endif
 	// Provisional transport capacity for the standalone runtime tests.
 	char script[packageCapacity];
 	uint32_t length;

@@ -132,6 +132,19 @@ inline bool validInput(obs_source_t *owner, obs_source_t *candidate)
 	return !search.found;
 }
 struct Game {
+#ifdef ACT_PROBE
+	struct TickMark {
+		uint64_t tick, generation, input, slot, submit, applied;
+		int64_t start, capture, captured, read, ready, sent, check, checked, shot;
+		int status;
+	};
+	struct Timeline {
+		TickMark ticks[512]{};
+		WorkerMark worker[160]{};
+	};
+	std::unique_ptr<Timeline> timeline;
+	TickMark *row() { return timeline ? &timeline->ticks[tick % 512] : nullptr; }
+#endif
 	Overlay overlay;
 	Soundboard sound;
 #ifdef ACT_PROBE
@@ -276,6 +289,10 @@ struct Game {
 		overlay.clear();
 		stage = Stage::Idle;
 		publish(reason, loadFailed);
+#ifdef ACT_PROBE
+		if (client && timeline)
+			client->snapshot(timeline->worker);
+#endif
 		client.reset();
 
 		stopping = false;
@@ -304,7 +321,20 @@ struct Game {
 		if (holdUntil && stage == Stage::Playing && input && client->busy() && tick - submitted < holdUntil)
 			return;
 #endif
+#ifdef ACT_PROBE
+		if (timeline && stage == Stage::Playing && client->busy() && input) {
+			row()->input = client->inflight();
+			row()->slot = frameFor(row()->input).frame;
+		}
+#endif
 		auto p = client->poll(3000);
+#ifdef ACT_PROBE
+		if (timeline && row()->input) {
+			row()->check = client->waitStart;
+			row()->checked = client->waitEnd;
+			row()->status = int(p);
+		}
+#endif
 		if (p == Poll::Failed) {
 			const char *operation = stage == Stage::Loading ? "load" : stage == Stage::Starting ? "start" :
 						stage == Stage::Stopping ? "stop" : "update";
@@ -397,6 +427,8 @@ struct Game {
 			}
 			++completed;
 #ifdef ACT_PROBE
+			if (timeline)
+				row()->applied = completed;
 			if (observe)
 				observe();
 			else if (holdUntil && input) {
@@ -570,6 +602,14 @@ struct Game {
 	void step()
 	{
 		++tick;
+#ifdef ACT_PROBE
+		if (timeline) {
+			*row() = {};
+			row()->tick = tick;
+			row()->generation = session;
+			row()->start = stamp();
+		}
+#endif
 		auto cmd = command.exchange(Command::None);
 		if (cmd != Command::None) {
 			if (cmd == Command::Stop) {
@@ -635,6 +675,8 @@ struct Game {
 			return false;
 #ifdef ACT_PROBE
 		f.captured = stamp();
+		if (timeline)
+			row()->capture = f.captured;
 		++captures;
 #endif
 		obs_source_video_render(source);
@@ -667,6 +709,10 @@ struct Game {
 		gs_stage_texture(f.stage, gs_texrender_get_texture(reduced));
 		f.rect = Rect::fit(w, h, canvasW.load(), canvasH.load());
 		f.frame = tick;
+#ifdef ACT_PROBE
+		if (timeline)
+			row()->captured = stamp();
+#endif
 		return true;
 	}
 	bool read(Frame &f)
@@ -687,6 +733,10 @@ struct Game {
 		gs_stagesurface_unmap(f.stage);
 #ifdef ACT_PROBE
 		f.ready = stamp();
+		if (timeline) {
+			row()->read = start;
+			row()->ready = f.ready;
+		}
 #endif
 		return true;
 	}
@@ -784,6 +834,10 @@ struct Game {
 				if (client) {
 					if (!client->busy()) {
 						submitted = prev.frame;
+#ifdef ACT_PROBE
+						if (timeline)
+							client->enableTrace();
+#endif
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
 								    prev.rect, {}, measure())) {
 							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
@@ -791,6 +845,12 @@ struct Game {
 							endRun(3);
 							return;
 						}
+#ifdef ACT_PROBE
+						if (timeline) {
+							row()->submit = submitted;
+							row()->sent = client->sendTime();
+						}
+#endif
 					}
 				} else
 
