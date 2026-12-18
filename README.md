@@ -18,7 +18,7 @@ This experiment uses OBS Studio’s built-in video compositing and audio process
 
 Write game logic in JavaScript and choose an OBS video source or scene as the input source. Add the game source to your usual scene to stream or record the game's visuals and sound effects.
 
-[Create a game](docs/tutorial/first-game.md) · [Play the sample game](docs/how-to/play.md) · [JavaScript API](docs/reference/game.md)
+[Create a game](docs/tutorial/first-game.md) · [Play the sample games](docs/how-to/play.md) · [JavaScript API](docs/reference/game.md)
 
 ### Build a game that responds to video
 
@@ -54,6 +54,8 @@ Define the game name and inputs in the manifest, `manifest.json`, and write the 
 
 In Dodge It!, move your body on camera or move your avatar to dodge the target.
 
+![An avatar dodges the target in Dodge It!](assets/broadcasteract-01.gif)
+
 [Watch Dodge It! gameplay on YouTube](https://youtu.be/xjeEChTD8cA)
 
 When the target appears, lean in the direction of the arrow and hold that position until the large ring finishes shrinking. About one second after the third warning beep, you score a point if opacity at the center of the target is below 50%.
@@ -62,34 +64,54 @@ When the target appears, lean in the direction of the arrow and hold that positi
 
 Move left and right to balance stacks of soba baskets on a tray above your head. Start with three tiers in a shopping street at dusk and aim for 48.
 
+![An avatar balances soba baskets on a tray in Balance It!](assets/balance-it-01.gif)
+
 [Watch Balance It! gameplay on YouTube](https://youtu.be/cfFiY2ynjLI)
 
 Stay centered for the first two seconds. Guide the top basket under the yellow marker and slow down before the next basket lands. The noodles below disappear on contact. The tier count increases once the new basket settles.
 
+### Sample game — Spin It!
+
+Lean left or right to steer. Make a short sound to spin through monsters and score one point per hit. A steel wall ends your run even during a spin.
+
+![A spin attack followed by a collision with a steel wall in Spin It!](assets/spin-it-01.gif)
+
+[Watch another Spin It! run on YouTube](https://youtu.be/X3uO0s-NcbM)
+
+Stay centered for the first three monsters. When a yellow ring appears around the lead monster, wait a moment, then make a short sound. The spin lasts 0.8 seconds. Dodge monsters while `CHARGING` is displayed. Once `SPIN READY` returns, you can spin again.
+
+When `DODGE` appears, lean left or right. Keep the yellow triangle outside the black and yellow striped band as you pass the wall.
+
 ### Play with your avatar
 
-Choose the plugin ZIP and one game ZIP. The links below are for v0.2.1 once published. [All published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+Download the plugin ZIP and the game ZIP for the sample you want to play. The links below become available when v0.2.2 is published. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-[Download the plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/broadcasteract-windows-x64.zip) · [Download the Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/Dodge-It.zip) · [Download the Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/Balance-It.zip)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/broadcasteract-windows-x64.zip)
+- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Dodge-It.zip)
+- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Balance-It.zip)
+- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Spin-It.zip)
 
 <details>
 <summary>Verify the downloaded ZIP files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.2.1` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.2.2` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
 ```
 
 </details>
 
 1. Close OBS Studio on Windows and extract the Broadcasteract plugin ZIP. Place the `broadcasteract` folder in `C:\ProgramData\obs-studio\plugins`. Keep the selected game ZIP intact.
-2. Open OBS Studio. In a scene named Avatar, add only your avatar on a transparent background. For Dodge It!, position the face between 25% and 45% of the way down the frame, excluding the lower edge. For Balance It!, frame the upper body with a little space above the head. Check that the head moves left and right in Avatar.
-3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. Under `Game ZIP`, select `Dodge-It.zip` or `Balance-It.zip`. Fit the game source to the screen. Place any background below Dodge It! in Play. Balance It! draws its own background.
+2. Open OBS Studio. In a scene named Avatar, add only your avatar on a transparent background. For Dodge It!, position the face between 25% and 45% of the way down the frame, excluding the lower edge. For Balance It! and Spin It!, frame the upper body with a little space above the head. Check that the head moves left and right in Avatar.
+3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. Under `Game ZIP`, select `Dodge-It.zip`, `Balance-It.zip` or `Spin-It.zip`. Fit the game source to the screen. Place any background below Dodge It! in Play. Balance It! and Spin It! draw their own backgrounds.
 4. Under `Video input player`, choose the Avatar scene as the input source. Selecting the scene preserves the position and scale from step 2.
-5. In Play, click `Start game`. Balance It! uses manual display, so the avatar only appears during play. If you see `ALPHA ?`, remove any background, captions or borders from Avatar and enlarge the upper body.
+5. For Spin It!, choose your existing OBS microphone source under `Audio input mic`. The microphone setting in VRM Actor controls lip tracking. The game uses the volume of the OBS source.
+6. In Play, click `Start game`. Balance It! and Spin It! use manual display, so the avatar appears only during play. In Spin It!, check the framing in `PILOT CAM`. If you see `ALPHA ?` or `CHECK AVATAR`, remove any background, captions or borders from Avatar and enlarge the upper body.
+7. On the Spin It! title screen, face forward and stay quiet for about 1.3 seconds during `HOLD STILL`. When `SAY “AH”` appears, say “ah” at your usual volume, then pause. Flight starts automatically after calibration.
 
 [Avatar setup and troubleshooting](docs/how-to/play.md)
 
@@ -110,17 +132,17 @@ gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --sou
 
 ### License
 
-The plugin, code for both games, original icon, game artwork, and sound effects are available under [GPL-2.0-or-later](LICENSE). Commercial use is allowed. AllegroMoltoV created the Balance It! images and synthesized sounds with the included tools. The Arial Bold font file is not distributed. See the [third-party notices and licenses](THIRD_PARTY_NOTICES.txt). OBS Studio, VRM Actor, and avatars are not included.
+The plugin, original icon, and the code, artwork and sound effects for all three sample games are available under [GPL-2.0-or-later](LICENSE). Commercial use is allowed. AllegroMoltoV created the images and synthesized sounds for Balance It! and Spin It! with the included tools. The artwork uses Arial Bold for Balance It! and DejaVu Sans Bold and Bold Oblique for Spin It! We do not distribute the font files. See the [third-party notices and licenses](THIRD_PARTY_NOTICES.txt). OBS Studio, VRM Actor, and avatars are not included.
 
-You may use the author's gameplay GIF at the top of this page commercially and redistribute it without attribution.
+You may use the gameplay GIFs on this page commercially and redistribute them without attribution.
 
 ### Release notes
 
-Version 0.2.1 adds Balance It! 1.0.1 as an API version 2 sample for physics, drawing transforms and manual display. Both games also run on plugin version 0.2.0. [API reference](docs/reference/api2.md) · [Examples](docs/tutorial/api2.md)
+Planned for v0.2.2 — Spin It! 1.1.0 is the third official sample. It combines video and audio input using API version 2. Version 0.2.1 adds Balance It! 1.0.1 as an API version 2 sample for physics, drawing transforms and manual display. Dodge It! and Balance It! also run on plugin version 0.2.0. [API reference](docs/reference/api2.md) · [Examples](docs/tutorial/api2.md)
 
 ### Test environment
 
-We tested both games with simulated video input on version 0.2.1 in portable OBS Studio 33.0.3 on Windows 11 x64. For the 0.1 series, we tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
+During development, Spin It! 1.1.0 ran on plugin version 0.2.1 in OBS Studio 33.0.3 with a stationary VRM avatar and simulated audio. We tested Dodge It! and Balance It! with simulated video input on version 0.2.1 in portable OBS Studio 33.0.3 on Windows 11 x64. For the 0.1 series, we tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
 
 ### Appendix — Portable installation
 
@@ -170,6 +192,8 @@ function stop() {}
 
 Dodge It! は、映像に映った自分の姿やアバターを動かして照準を避けるゲームです。
 
+![Dodge It! でアバターが照準を避ける様子](assets/broadcasteract-01.gif)
+
 [Dodge It! のプレイ動画を YouTube で見る](https://youtu.be/xjeEChTD8cA)
 
 照準が出たら矢印の方向に体を傾け、大きな輪が縮み切るまでその位置を保ちます。3 回目の予告音から約 1 秒後、照準の中心の不透明度が 50% 未満なら 1 点です。
@@ -178,34 +202,54 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 夕暮れの商店街で、体を左右に動かして頭上のお盆にそばのせいろを積み上げるゲームです。3段から始めて48段の完走を目指します。
 
+![Balance It! で頭上のお盆にそばのせいろを積む様子](assets/balance-it-01.gif)
+
 [Balance It! のプレイ動画を YouTube で見る](https://youtu.be/cfFiY2ynjLI)
 
 最初の約2秒間は中央で待ちます。黄色い三角の下に最上段の中央を合わせ、着地前に減速します。新しいせいろが触れると下段のそばが隠れ、安定すると段数が増えます。
 
+### サンプルゲーム「Spin It!」
+
+体を左右に傾けて操縦し、短く声を出して回転攻撃でモンスターを倒します。1体につき1点です。鉄の壁にぶつかると回転中でもゲームが終了します。
+
+![Spin It! で回転攻撃を繰り出した後、鉄の壁に衝突する様子](assets/spin-it-01.gif)
+
+[Spin It! の別のプレイを YouTube で見る](https://youtu.be/X3uO0s-NcbM)
+
+最初の3体は中央で狙います。先頭のモンスターに黄色い輪が出たら、少し待ってから短く声を出します。回転は0.8秒間続きます。`CHARGING`の間はモンスターを避け、`SPIN READY`に戻ったら再び回転できます。
+
+`DODGE`が出たら体を左右に傾けます。壁を通過するときに、画面下の計器の黄色い三角が黄黒の帯の外に出るようにします。
+
 ### 自分のアバターで遊ぶ
 
-本体ZIPと遊びたいゲームのゲームZIPを選びます。以下のリンクはv0.2.1の公開後に利用できます。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+本体ZIPと遊びたいゲームのZIPをダウンロードします。以下のリンクはv0.2.2の公開後に利用できます。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-[Windows x64 版の本体ZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/broadcasteract-windows-x64.zip) · [Dodge It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/Dodge-It.zip) · [Balance It! のゲームZIPをダウンロード](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.1/Balance-It.zip)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Dodge-It.zip)
+- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Balance-It.zip)
+- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Spin-It.zip)
 
 <details>
 <summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.2.1`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.2.2`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
 ```
 
 </details>
 
 1. Windows 版の OBS Studio を終了し、Broadcasteract の本体ZIPを展開します。中の `broadcasteract` フォルダーを `C:\ProgramData\obs-studio\plugins` に置きます。ゲームZIPは展開せずに保存します。
-2. OBS Studioを起動し、「アバター用」シーンに背景が透明なアバターだけを置きます。Dodge It! では画面の上から25%以上45%未満の範囲に顔を合わせます。Balance It! では頭上に少し余白を残し、上半身を大きく映します。「アバター用」で頭が左右に動くことを確認します。
-3. 別の「プレイ用」シーンで「ソース」の「＋」からゲームソース「Broadcasteract」を追加します。プロパティの「ゲームZIP」で`Dodge-It.zip`または`Balance-It.zip`を選び、ゲームソースを画面に合わせます。Dodge It! の背景を使う場合は「プレイ用」でゲームソースの下に置きます。Balance It! ではゲームが背景を描きます。
+2. OBS Studioを起動し、「アバター用」シーンに背景が透明なアバターだけを置きます。Dodge It! では画面の上から25%以上45%未満の範囲に顔を合わせます。Balance It! と Spin It! では頭上に少し余白を残し、上半身を大きく映します。「アバター用」で頭が左右に動くことを確認します。
+3. 別の「プレイ用」シーンで「ソース」の「＋」からゲームソース「Broadcasteract」を追加します。プロパティの「ゲームZIP」で`Dodge-It.zip`、`Balance-It.zip`、`Spin-It.zip`のいずれかを選び、ゲームソースを画面に合わせます。Dodge It! の背景を使う場合は「プレイ用」でゲームソースの下に置きます。Balance It! と Spin It! ではゲームが背景を描きます。
 4. 「映像入力 player」で「アバター用」シーンを入力ソースに指定します。シーンを指定すると、手順 2 で調整した位置と大きさが反映されます。
-5. 「プレイ用」で「ゲーム開始」を押します。Balance It! は手動表示のため、プレイ中だけアバターが見えます。`ALPHA ?`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
+5. Spin It! では「音声入力 mic」でOBSで使用中のマイク音源を選びます。VRM Actorのマイク設定は口の追跡用です。ゲームはOBSの音源の音量を使います。
+6. 「プレイ用」で「ゲーム開始」を押します。Balance It! と Spin It! は手動表示のため、プレイ中だけアバターが見えます。Spin It! では`PILOT CAM`で構図を確認します。`ALPHA ?`や`CHECK AVATAR`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
+7. Spin It! のタイトル画面で`HOLD STILL`が出ている間は、正面を向いて約1.3秒間静かに待ちます。`SAY “AH”`が出たら普段の声で「あー」と言い、一度声を止めます。音量調整が終わると自動で飛行が始まります。
 
 [自分のアバターで遊ぶ手順とトラブルシューティング](docs/how-to/play.md)
 
@@ -226,17 +270,17 @@ gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --sou
 
 ### ライセンス
 
-本体、両ゲームのコード、独自に制作したアイコン、ゲーム画像、効果音を [GPL-2.0-or-later](LICENSE) で提供します。商用利用も可能です。Balance It! の画像と合成音はAllegroMoltoVがリポジトリ内のツールで制作しました。Arial Boldのフォント本体を含みません。[同梱ライブラリの著作権表示とライセンス](THIRD_PARTY_NOTICES.txt)を参照してください。OBS Studio、VRM Actor、アバターは同梱しません。
+本体、独自に制作したアイコン、公式サンプル3作のコード・画像・効果音を[GPL-2.0-or-later](LICENSE)で提供します。商用利用も可能です。Balance It! と Spin It! の画像と合成音はAllegroMoltoVがリポジトリ内のツールで制作しました。画像内の文字にはBalance It! でArial Bold、Spin It! でDejaVu Sans BoldとBold Obliqueを使っています。フォント本体を含みません。[同梱ライブラリの著作権表示とライセンス](THIRD_PARTY_NOTICES.txt)を参照してください。OBS Studio、VRM Actor、アバターは同梱しません。
 
-冒頭のGIFは作者が撮影したプレイ映像です。クレジット表記なしで商用利用・再配布できます。
+このページのプレイGIFはクレジット表記なしで商用利用・再配布できます。
 
 ### 更新情報
 
-0.2.1で物理演算、座標変換、手動表示を使うAPI版2のサンプル「Balance It!」1.0.1を追加しました。本体0.2.0でも両ゲームを遊べます。[APIリファレンス](docs/reference/api2.md) · [最小例](docs/tutorial/api2.md)
+v0.2.2で3作目の公式サンプル「Spin It!」1.1.0を配布予定です。API版2の映像入力と音声入力を組み合わせています。0.2.1で物理演算、座標変換、手動表示を使うAPI版2のサンプル「Balance It!」1.0.1を追加しました。本体0.2.0でもDodge It! と Balance It!を遊べます。[APIリファレンス](docs/reference/api2.md) · [最小例](docs/tutorial/api2.md)
 
 ### 動作確認環境
 
-Windows 11 x64のポータブル版OBS Studio 33.0.3で本体0.2.1に疑似映像を入力し、両ゲームを検証しました。以下は0.1系の検証結果です。Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
+Spin It! 1.1.0の制作時に、OBS Studio 33.0.3と本体0.2.1で静止したVRMアバターと疑似音源を使って動作を確認しました。Windows 11 x64のポータブル版OBS Studio 33.0.3で本体0.2.1に疑似映像を入力し、Dodge It! と Balance It!を検証しました。以下は0.1系の検証結果です。Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
 
 ### 補足　ポータブル版の配置先
 

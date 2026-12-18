@@ -19,7 +19,8 @@ with zipfile.ZipFile(dist / 'broadcasteract-windows-x64.zip') as archive:
     }
     for name in binaries:
         assert archive.read('broadcasteract/' + name) == (root / 'plain' / 'Release' / name).read_bytes()
-    for name in ('README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
+    for name in ('assets/broadcasteract-01.gif', 'assets/balance-it-01.gif', 'assets/spin-it-01.gif',
+                 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
                  'data/locale/en-US.ini', 'data/locale/ja-JP.ini'):
         assert archive.read('broadcasteract/' + name) == Path(name).read_bytes()
     for name in names:
@@ -39,18 +40,25 @@ with zipfile.ZipFile(dist / 'Dodge-It.zip') as archive:
     print('Game ZIP verified:', len(archive.namelist()), 'files')
 
 
-with zipfile.ZipFile(dist / 'Balance-It.zip') as archive:
-    sample = Path('samples/balance-it')
+def check_manual(game, images, sounds):
+    sample = Path('samples') / f'{game.lower()}-it'
     expected = ['manifest.json', 'main.js']
-    for directory, suffix, count in [('images', '*.png', 11), ('audio', '*.wav', 3)]:
+    for directory, suffix, count in [('images', '*.png', images), ('audio', '*.wav', sounds)]:
         assets = sorted((sample / directory).glob(suffix))
         assert len(assets) == count
         expected.extend(path.relative_to(sample).as_posix() for path in assets)
-    assert archive.namelist() == expected
-    assert archive.comment == Path('LICENSE').read_bytes()
-    manifest = json.loads(archive.read('manifest.json'))
-    assert manifest['apiVersion'] == 2 and manifest['inputs']['player']['display'] == 'manual'
-    assert manifest['author'] == 'AllegroMoltoV'
-    for name in expected:
-        assert archive.read(name) == (sample / name).read_bytes()
-    print('Balance It! verified:', len(expected), 'files')
+    with zipfile.ZipFile(dist / f'{game}-It.zip') as archive:
+        assert archive.namelist() == expected
+        assert archive.comment == Path('LICENSE').read_bytes()
+        manifest = json.loads(archive.read('manifest.json'))
+        assert manifest['apiVersion'] == 2 and manifest['inputs']['player']['display'] == 'manual'
+        assert manifest['author'] == 'AllegroMoltoV'
+        for name in expected:
+            assert archive.read(name) == (sample / name).read_bytes()
+        if game == 'Spin':
+            assert manifest['inputs']['mic'] == {'type': 'audio'}
+        print(f'{game} It! verified:', len(expected), 'files')
+
+
+check_manual('Balance', 11, 3)
+check_manual('Spin', 26, 4)

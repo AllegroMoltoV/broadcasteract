@@ -1,15 +1,15 @@
-Balance It! 1.0.1 joins Dodge It! as an official sample. Use a transparent upper-body video input and move left and right to stack soba baskets. Both games also work with Broadcasteract 0.2.0.
+Spin It! 1.1.0 joins Dodge It! and Balance It! as the third official sample. Lean left and right to steer. Use a short burst of voice to spin through monsters for one point each. Dodge steel walls even while spinning.
 
-- Extract only `broadcasteract-windows-x64.zip` to install the plugin.
-- Select `Balance-It.zip` or `Dodge-It.zip` under `Game ZIP`. In Balance It!, check your avatar in the input scene before starting. Manual display hides it while stopped.
+- Extract only `broadcasteract-windows-x64.zip` to install the plugin. Choose `Spin-It.zip`, `Dodge-It.zip` or `Balance-It.zip` under `Game ZIP`.
+- For Spin It!, select a transparent upper-body scene for `Video input player` and your OBS microphone source for `Audio input mic`. On the title screen, stay quiet facing forward, then say “ah” at your usual volume when prompted and pause.
 
-[Watch Balance It!](https://youtu.be/cfFiY2ynjLI) · [Setup](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.1/README.md#english)
+[Watch Spin It!](https://youtu.be/X3uO0s-NcbM) · [Setup and gameplay for all three games](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.2/README.md#english)
 
 ---
 
-Dodge It! に続く公式サンプルとしてBalance It! 1.0.1を追加しました。背景が透明な上半身の映像を使い、左右に動いてそばのせいろを積むゲームです。本体0.2.0でも両ゲームを遊べます。
+Dodge It! と Balance It! に続く3作目の公式サンプルとしてSpin It! 1.1.0を追加しました。体を左右に傾けて操縦し、短く声を出して回転攻撃でモンスターを倒します。1体につき1点です。回転中でも鉄の壁を避けてください。
 
-- 本体を導入する際に展開するファイルは`broadcasteract-windows-x64.zip`だけです。
-- 「ゲームZIP」で`Balance-It.zip`または`Dodge-It.zip`を選びます。Balance It! は手動表示のため停止中にアバターが見えません。開始前に入力元のシーンで動きを確認してください。
+- 本体の導入時に展開するファイルは`broadcasteract-windows-x64.zip`だけです。「ゲームZIP」で`Spin-It.zip`、`Dodge-It.zip`、`Balance-It.zip`のいずれかを選びます。
+- Spin It! では「映像入力 player」に背景が透明な上半身を映したシーンを、「音声入力 mic」にOBSのマイク音源を指定します。タイトル画面で正面を向いて静かに待ち、合図が出たら普段の声で「あー」と言って一度声を止めます。
 
-[Balance It! のプレイ動画](https://youtu.be/cfFiY2ynjLI) · [導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.1/README.md#日本語)
+[Spin It! のプレイ動画](https://youtu.be/X3uO0s-NcbM) · [導入手順と3作品の遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.2/README.md#日本語)
