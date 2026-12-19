@@ -70,6 +70,8 @@ struct Channel : Process<Packet, true> {
 		}
 		return SetEvent(request.h) != 0;
 	}
+	// The original mask transport probe has its own four-frame protocol.
+	static bool expired(uint64_t tick, uint64_t frame) { return tick - frame >= 4; }
 	bool read(Packet &out, uint64_t tick)
 	{
 		if (!pending)
@@ -82,7 +84,7 @@ struct Channel : Process<Packet, true> {
 		if (WaitForSingleObject(response.h, 0) != WAIT_OBJECT_0) {
 			if (exited())
 				fail("exit", tick);
-			else if (age >= 4)
+			else if (expired(tick, pending))
 				fail("timeout", tick);
 			return false;
 		}

@@ -61,6 +61,8 @@ int main(int argc, char **argv)
 		} else if (js && generation == p->generation && p->frame > last) {
 			if (p->action == act::Action::Update) {
 #ifdef ACT_PROBE
+				if (p->delayMs)
+					Sleep(p->delayMs);
 				js->sample = {};
 				LARGE_INTEGER start, end;
 				QueryPerformanceCounter(&start);

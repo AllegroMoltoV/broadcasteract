@@ -11,6 +11,7 @@
 #include <functional>
 #include <cmath>
 #include <sstream>
+#include <optional>
 namespace act {
 namespace {
 std::thread test;
@@ -18,6 +19,8 @@ std::filesystem::path dir;
 struct Fixture {
 	unsigned w = 1280, h = 720, x = 211;
 	bool moving = true;
+	bool ageNextInput = false;
+	uint64_t agedFrame = 0;
 	unsigned span = 0;
 	float opacity = 1;
 	unsigned renders = 0;
@@ -47,11 +50,10 @@ struct Sample {
 std::vector<Sample> samples;
 Game *game;
 Fixture *fixture;
-unsigned pos[4];
 void record(const Frame &f, double child, double receive)
 {
 	auto t = stamp();
-	unsigned x = pos[f.frame % 4], w = fixture->w, h = fixture->h;
+	unsigned x = 5 + 8 * unsigned(f.frame % 115), w = fixture->w, h = fixture->h;
 	unsigned first = cols, last = 0, errors = 0;
 	for (unsigned j = 0; j < rows; j++) {
 		for (unsigned i = 0; i < cols; i++) {
@@ -276,6 +278,18 @@ void run()
 	if (dodge) {
 		dodgeTests(source, input);
 	} else if (packages) {
+		{
+			constexpr unsigned stride = cols * 4 + 12;
+			std::vector<uint8_t> pixels(1 + rows * stride, 0xA5);
+			auto mask = std::make_unique<Mask>();
+			for (unsigned i = 0; i < mask->size(); ++i)
+				pixels[1 + (i / cols) * stride + (i % cols) * 4 + 3] = uint8_t(i);
+			extractAlpha(*mask, pixels.data() + 1, stride);
+			bool exact = true;
+			for (unsigned i = 0; i < mask->size(); ++i)
+				exact &= (*mask)[i] == uint8_t(i);
+			check(exact, "all alpha bytes with unaligned padded rows");
+		}
 		auto click = [&](const char *id) {
 			auto props = obs_source_properties(source);
 			obs_property_button_clicked(obs_properties_get(props, id), source);
@@ -373,29 +387,69 @@ void run()
 		play("pixels.zip", false, 0, 1, 1280);
 		play("pcm.zip", false, 0, 1, 1280);
 		play("limit.zip", false, 0, 2, 1280);
-		for (unsigned age : {2u, 3u, 4u}) {
+		static_assert(FixedStep::videoBudget(10000000, 30, 1) == 1333333);
+		static_assert(FixedStep::videoBudget(10000000, 60, 1) == 1333333);
+		static_assert(FixedStep::videoBudget(10000000, 15, 1) == 2333333);
+		static_assert(FixedStep::videoBudget(10000000, 30000, 1001) == 1334333);
+		obs_video_info info{};
+		obs_get_video_info(&info);
+		// Parent poll delay, worker delay and synthetic commit clock are independent.
+		auto timing = [&](unsigned age, unsigned delay, std::optional<int> offset, bool stop, unsigned repeats = 1) {
 			auto initial = game->sound.published.load();
+			uint64_t lastFrame = 0;
+			bool aligned = true;
 			graphics([&] {
 				game->holdUntil = age;
-				game->previousFrame = 0;
-				game->aligned = true;
-				for (auto &v : game->ages)
-					v = 0;
+				game->delayMs = delay;
+				game->delayCount = repeats;
+				fixture->ageNextInput = repeats > 1;
+				fixture->agedFrame = 0;
+				if (offset)
+					game->commitClock = [offset](const Frame &f) { return f.captured + f.budget + *offset; };
+				game->observe = [&] {
+					auto f = game->visible;
+					aligned &= f && f->frame == game->submitted && f->frame > lastFrame &&
+						   game->tick - f->frame >= age && game->overlay.count &&
+						   game->overlay.draws[0].rect.x == float(game->completed);
+					if (repeats > 1 && f) {
+						aligned &= fixture->agedFrame && f->frame > fixture->agedFrame;
+						blog(LOG_INFO, "ACT recovery update=%u frame=%llu age=%llu elapsed_ms=%.4f",
+						     game->completed, f->frame, game->tick - f->frame, ms(stamp() - f->captured));
+						if (game->completed <= repeats)
+							aligned &= ms(stamp() - f->captured) >= delay;
+					}
+					lastFrame = game->submitted;
+					// The fixture moves every capture. Check both edges after slot reuse.
+					float x = float(5 + 8 * (lastFrame % 115));
+					if (f)
+						aligned &= f->rect.at(f->mask, x + 8, 360) >= 128 &&
+							   f->rect.at(f->mask, x + 328, 360) < 128;
+				};
 			});
-			play("timing.zip", true, age == 4 ? 3 : 0, age == 4 ? 0 : 10, 1280);
+			play("timing.zip", true, stop ? 3 : 0, stop ? 0 : 10, 1280);
 			graphics([&] {
 				auto sounds = game->sound.published.load() - initial;
-				auto &a = game->ages;
-				blog(LOG_INFO, "ACT timing age=%u n2=%u n3=%u sounds=%llu", age, a[2], a[3],
-				     (unsigned long long)sounds);
-				check(game->aligned && sounds == (age == 4 ? 0 : 1) &&
-					      (age == 2   ? a[2] > 0
-					       : age == 3 ? a[3] == 10
-							  : a[2] + a[3] == 0),
-				      "aligned delayed output");
-				game->holdUntil = 0;
+				blog(LOG_INFO, "ACT timing age=%u worker=%u synthetic=%d offset=%d sounds=%llu", age,
+				     delay, int(offset.has_value()), offset.value_or(0), (unsigned long long)sounds);
+				check(aligned && sounds == (stop ? 0 : 1), "aligned delayed output");
+				game->observe = {};
+				game->commitClock = {};
+				game->holdUntil = game->delayMs = 0;
+				game->delayCount = 1;
+				fixture->ageNextInput = false;
 			});
-		}
+		};
+		timing(3, 0, {}, false);
+		if (info.fps_num >= 60 * info.fps_den)
+			timing(5, 0, {}, false);
+		timing(2, 40, {}, false, 5);
+		// Let the worker reply normally, but defer the first poll past the video budget.
+		const auto interval = clockHz() * info.fps_den / info.fps_num;
+		const auto budget = FixedStep::videoBudget(clockHz(), info.fps_num, info.fps_den);
+		timing(unsigned(budget / interval) + 2, 0, {}, true);
+		timing(2, 300, {}, true);
+		for (int offset : {-1, 0, 1})
+			timing(2, 0, offset, offset > 0);
 		{
 			Soundboard board;
 			auto bank = std::make_unique<Bank>();
@@ -535,7 +589,7 @@ void run()
 		obs_set_output_source(1, root);
 		Sleep(200);
 		graphics([&] {
-			check(game->status == 0 && !game->client && !game->visible && !game->overlay.batch.count &&
+			check(game->status == 0 && !game->client && !game->visible && !game->overlay.count &&
 				      game->sound.epoch.load() > oldEpoch,
 			      "scene return idle");
 		});
@@ -751,11 +805,15 @@ void installProbe()
 			sweep.render(*game->channel);
 			return;
 		}
+		// Advance only the age of an unsent frame. The OBS video thread never sleeps.
+		if (a->ageNextInput && game && game->previous && game->previous->update && !game->pending) {
+			auto &prev = *game->previous;
+			prev.captured -= prev.budget + 1;
+			a->agedFrame = prev.frame;
+			a->ageNextInput = false;
+		}
 		if (a->moving)
 			a->x = 5 + 8 * unsigned((game && game->input ? game->tick : a->renders) % 115);
-		if (game && game->input) {
-			pos[game->tick % 4] = a->x;
-		}
 		a->render();
 	};
 	obs_register_source(&i);

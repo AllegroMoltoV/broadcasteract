@@ -76,6 +76,20 @@ a=p.createBody({radius:10});p.impulse(a,10,0);p.step();
 check(p.state(a).vx>0);p.destroyBody(a);
 try{p.state(a)}catch(e){return}throw Error('stale');
 """,30)
+run("reuse", """
+if (!i) {
+ p.createWorld({gravityY:0});
+ a=Array.from({length:64}, (_,k)=>p.createBody({radius:1,x:k*10}));
+ i++; return;
+}
+const ids=a;
+p.destroyBody(ids[31]);
+const replacement = p.createBody({radius:1,x:999});
+check(Math.abs(p.state(replacement).x-999)<0.01 && Math.abs(p.state(ids[63]).x-630)<0.01);
+let rejected=false;
+try {p.state(ids[31])} catch(e) {rejected=true;}
+check(rejected);
+""", 2)
 run("friction", """
 if(!i){
  p.createWorld();

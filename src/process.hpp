@@ -14,11 +14,18 @@ inline int64_t stamp()
 	QueryPerformanceCounter(&v);
 	return v.QuadPart;
 }
+inline int64_t clockHz()
+{
+	static const int64_t hz = [] {
+		LARGE_INTEGER f;
+		QueryPerformanceFrequency(&f);
+		return f.QuadPart;
+	}();
+	return hz;
+}
 inline double ms(int64_t ticks)
 {
-	LARGE_INTEGER f;
-	QueryPerformanceFrequency(&f);
-	return ticks * 1000.0 / f.QuadPart;
+	return ticks * 1000.0 / clockHz();
 }
 struct Handle {
 	HANDLE h = nullptr;

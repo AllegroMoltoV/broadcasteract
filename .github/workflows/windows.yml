@@ -46,11 +46,13 @@ jobs:
       - name: Verify game output in portable OBS
         run: |
           foreach ($fps in 30,60) {
+            ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/packages-$fps" -Packages
             ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/results-$fps" -Dodge .tmp/ci/dist/Dodge-It.zip
           }
 
   installed:
     strategy:
+      fail-fast: false
       matrix:
         game: [dodge, balance, spin]
     needs: build

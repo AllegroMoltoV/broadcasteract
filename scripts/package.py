@@ -18,7 +18,7 @@ def package(build, output):
     for name in ('README.md','LICENSE','THIRD_PARTY_NOTICES.txt','data/locale/ja-JP.ini',
                  'data/locale/en-US.ini','assets/icon.svg','assets/broadcasteract-01.gif',
                  'assets/balance-it-01.gif','assets/spin-it-01.gif','CMakeLists.txt',
-                 'tests/sweep.hpp','tests/extended.hpp','src/session.hpp',
+                 'tests/sweep.hpp','tests/extended.hpp','tests/scenarios.md','src/session.hpp',
                  'src/package.hpp','src/output.hpp'):
         files[name] = root/name
     for path in (root/'docs').rglob('*.md'):

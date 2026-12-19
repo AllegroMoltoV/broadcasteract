@@ -46,9 +46,12 @@ public:
 	Reply result{};
 	std::unique_ptr<Bank> bank;
 	using Process::start;
-	double elapsedMs() const { return ms(stamp() - sent); }
+	int64_t sentAt() const { return sent; }
+	int64_t pollStarted = 0;
 	bool busy() const { return pending != 0; }
-	uint64_t inflight() const { return pending; }
+#ifdef ACT_PROBE
+	unsigned delayMs = 0;
+#endif
 	bool running() const { return active; }
 
 	using Process::failure;
@@ -84,6 +87,9 @@ public:
 		if (a == Action::Update) {
 			if (!mask)
 				return false;
+#ifdef ACT_PROBE
+			packet->delayMs = delayMs;
+#endif
 			packet->alpha = *mask;
 			packet->levels = levels;
 			packet->rect = rect;
@@ -104,7 +110,8 @@ public:
 			return Poll::Failed;
 		if (!pending)
 			return Poll::Idle;
-		if (ms(stamp() - sent) >= timeoutMs)
+		pollStarted = stamp();
+		if (ms(pollStarted - sent) >= timeoutMs)
 			return abortRun("timeout");
 		DWORD state = WaitForSingleObject(response.h, 0);
 		if (state == WAIT_TIMEOUT && !exited())

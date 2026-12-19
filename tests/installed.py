@@ -93,7 +93,8 @@ def frames(process, config, work, *, natural_end=False):
             yield frame, path
         for log in (config / "logs").glob("*.txt"):
             text = log.read_text(encoding="utf8", errors="replace")
-            if not natural_end and "Broadcasteract session status=0" in text and not (work / "stop").exists():
+            if not natural_end and text.count("Broadcasteract session status=0") > sum(
+                    (work / mark).exists() for mark in ("first-stop", "stop")):
                 raise RuntimeError("Game ended before the first successful dodge")
             if "Broadcasteract session status=3" in text:
                 raise RuntimeError("Game execution failed")
@@ -126,22 +127,32 @@ def blue_bounds(frame, box):
 
 
 def play(process, config, work):
-    initial = None
+    initial, run = None, 1
     for frame, path in frames(process, config, work):
+        if run == 2:
+            mark = work / "restarted"
+            if not mark.exists() or path.stat().st_mtime_ns <= mark.stat().st_mtime_ns:
+                continue
         score = score_mask(frame, (319, 58, 445, 118))
         if initial is None:
             # Only move once the first beat is lit and we have the baseline.
             r, g, b = ImageStat.Stat(frame.crop((104, 158, 116, 164))).median
             if r > b and g > b and has_ink(score):
                 initial = score
-                (work / "aim").touch()
+                (work / f"aim{run}").touch()
         elif not (work / "stop").exists():
-            # Only CLEAR! has mint letters in the result panel.
-            colors = frame.crop((740, 810, 1180, 920)).getcolors(440 * 110)
-            mint = sum(count for count, (r, g, b) in colors if g > b > r and g > 200)
-            if mint and changed_score(initial, score) and blue_bounds(frame, (1380, 360, 1460, 440)):
-                print("ACT installed CLEAR and score changed", path.name)
-                (work / "stop").touch()
+            # The expanding wave can cross the HUD and the result area before impact.
+            # CLEAR! has mint borders on both sides at every panel width (560..640).
+            def border(left, right):
+                return any(g > b > r and g > 200 for r, g, b in
+                           frame.crop((left, 864, right, 867)).get_flattened_data())
+
+            if (border(640, 720) and border(1200, 1280) and changed_score(initial, score)
+                    and blue_bounds(frame, (1380, 360, 1460, 440))):
+                print("ACT installed CLEAR and score changed", run, path.name)
+                (work / ("first-stop" if run == 1 else "stop")).touch()
+                if run == 1:
+                    initial, run = None, 2
     if initial is None or not (work / "stop").exists():
         raise RuntimeError("Missing Dodge It! aim or successful dodge")
 

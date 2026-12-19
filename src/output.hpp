@@ -143,7 +143,14 @@ struct Overlay {
 	};
 	Label labels[maxOps];
 	gs_texture_t *images[maxAssets]{};
-	Batch batch{};
+	// Textures belong to images/labels. A null texture selects the live video frame.
+	struct Draw {
+		Transform transform;
+		Rect rect;
+		gs_texture_t *texture;
+	};
+	Draw draws[maxOps]{};
+	unsigned count = 0;
 	void clear()
 	{
 		obs_enter_graphics();
@@ -158,7 +165,7 @@ struct Overlay {
 			t = nullptr;
 		}
 		obs_leave_graphics();
-		batch.count = 0;
+		count = 0;
 	}
 	~Overlay()
 	{
@@ -203,28 +210,40 @@ struct Overlay {
 	}
 	bool prepare(const Batch &next, const Bank &b)
 	{
+		count = 0;
 		for (unsigned i = 0; i < next.count; ++i) {
-			auto &o = next.ops[i];
-			if (o.kind == Kind::Image && !images[o.id]) {
-				auto a = b.items[o.id];
-				auto ptr = b.data + a.offset;
-				images[o.id] = gs_texture_create(a.w, a.h, GS_BGRA, 1, &ptr, 0);
-				if (!images[o.id])
-					return false;
-			} else if (o.kind == Kind::Text && o.text[0]) {
+			const auto &o = next.ops[i];
+			if (o.kind == Kind::Sound || (o.kind == Kind::Text && !o.text[0]))
+				continue;
+			auto rect = o.r;
+			gs_texture_t *texture = nullptr;
+			if (o.kind == Kind::Image) {
+				auto &image = images[o.id];
+				if (!image) {
+					auto a = b.items[o.id];
+					auto ptr = b.data + a.offset;
+					image = gs_texture_create(a.w, a.h, GS_BGRA, 1, &ptr, 0);
+					if (!image)
+						return false;
+				}
+				texture = image;
+			} else if (o.kind == Kind::Text) {
 				auto &l = labels[i];
-				if (l.size == o.r.w && !strcmp(l.text, o.text))
-					continue;
-				if (l.texture)
-					gs_texture_destroy(l.texture);
-				l.texture = token ? raster(o) : nullptr;
-				if (!l.texture)
-					return false;
-				l.size = o.r.w;
-				memcpy(l.text, o.text, sizeof o.text);
+				if (l.size != o.r.w || strcmp(l.text, o.text)) {
+					if (l.texture)
+						gs_texture_destroy(l.texture);
+					l.texture = token ? raster(o) : nullptr;
+					if (!l.texture)
+						return false;
+					l.size = o.r.w;
+					memcpy(l.text, o.text, sizeof o.text);
+				}
+				texture = l.texture;
+				rect.w = float(gs_texture_get_width(texture));
+				rect.h = float(gs_texture_get_height(texture));
 			}
+			draws[count++] = {o.transform, rect, texture};
 		}
-		batch = next;
 		return true;
 	}
 };

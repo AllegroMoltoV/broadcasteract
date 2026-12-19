@@ -147,6 +147,9 @@ struct Reply {
 	uint32_t manual;
 };
 struct Message {
+#ifdef ACT_PROBE
+	unsigned delayMs;
+#endif
 	// Provisional transport capacity for the standalone runtime tests.
 	char script[packageCapacity];
 	uint32_t length;

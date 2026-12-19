@@ -22,12 +22,14 @@ namespace act {
 struct Frame {
 	gs_texrender_t *image = nullptr;
 	gs_stagesurf_t *stage = nullptr;
-	uint64_t frame = 0;
+	uint64_t frame = 0, run = 0;
+	int64_t captured = 0, budget = 0;
+	bool expired(int64_t now) const { return now - captured > budget; }
 	Rect rect{};
 	bool update = false;
 	Mask mask{};
 #ifdef ACT_PROBE
-	int64_t captured = 0, ready = 0;
+	int64_t ready = 0;
 	double mapMs = 0;
 #endif
 	void clear()
@@ -143,18 +145,12 @@ struct Game {
 #ifdef ACT_PROBE
 		auto start = stamp();
 #endif
-		auto &batch = overlay.batch;
-		for (unsigned i = 0; i < batch.count; ++i) {
-			auto &o = batch.ops[i];
-			if (o.kind == Kind::Image)
-				draw(overlay.images[o.id], o.r, &o.transform);
-			if (o.kind == Kind::Video && manual && visible)
-				draw(gs_texrender_get_texture(visible->image), o.r, &o.transform);
-			if (o.kind == Kind::Text && o.text[0]) {
-				auto t = overlay.labels[i].texture;
-				draw(t, {o.r.x, o.r.y, float(gs_texture_get_width(t)), float(gs_texture_get_height(t))},
-				     &o.transform);
-			}
+		for (unsigned i = 0; i < overlay.count; ++i) {
+			const auto &item = overlay.draws[i];
+			if (item.texture)
+				draw(item.texture, item.rect, &item.transform);
+			else if (manual && visible)
+				draw(gs_texrender_get_texture(visible->image), item.rect, &item.transform);
 		}
 #ifdef ACT_PROBE
 		maxDraw = (std::max)(maxDraw, stamp() - start);
@@ -170,30 +166,38 @@ struct Game {
 	gs_effect_t *reducer = nullptr;
 	// Current capture, delayed read, worker response and last displayed frame.
 	Frame frames[4];
-	// Swap references, not textures or CPU masks. A single outstanding request
-	// leaves at least one reusable slot besides the previous and visible frames.
-	Frame *slots[4] = {&frames[0], &frames[1], &frames[2], &frames[3]};
-	Frame &frameFor(uint64_t number) const { return *slots[number % 4]; }
-	Frame &captureTarget()
+	Frame *visible = nullptr, *pending = nullptr, *previous = nullptr;
+	size_t cursor = 0;
+	Frame *captureTarget()
 	{
-		auto &slot = slots[tick % 4];
-		if (slot == visible) {
-			uint64_t pending = client ? client->inflight() : 0;
+		for (size_t i = 0; i < std::size(frames); ++i) {
+			auto *slot = &frames[cursor];
+			cursor = (cursor + 1) % std::size(frames);
+			if (slot == visible || slot == pending || slot == previous)
+				continue;
 #ifdef ACT_PROBE
-			if (channel)
-				pending = channel->pending;
+			if (channel && channel->pending && slot->frame == channel->pending)
+				continue;
 #endif
-			for (auto &candidate : slots) {
-				if (candidate == visible || candidate->frame == tick - 1 ||
-				    (pending && candidate->frame == pending))
-					continue;
-				std::swap(slot, candidate);
-				break;
-			}
+			return slot;
 		}
-		return *slot;
+		return nullptr;
 	}
-	Frame *visible = nullptr;
+	enum class Check { Pending, Received, Prepared };
+	bool validResponse(Check point, int64_t checked, int64_t now) const
+	{
+		if (pending && pending->frame == submitted && pending->run == session && !pending->expired(now))
+			return true;
+		const char *phase = point == Check::Pending ? "pending" : point == Check::Received ? "received" : "prepared";
+		blog(LOG_WARNING,
+		     "Broadcasteract session=%llu video=%s frame=%llu slot=%llu received=%d elapsed_ms=%.4f limit_ms=%.4f"
+		     " phase=%s capture_to_send_ms=%.4f send_to_poll_ms=%.4f poll_ms=%.4f prepare_ms=%.4f",
+		     session, pending && pending->expired(now) ? "deadline" : "identity", submitted,
+		     pending ? pending->frame : 0ULL, int(point != Check::Pending), pending ? ms(now - pending->captured) : 0.,
+		     pending ? ms(pending->budget) : 0., phase, pending ? ms(client->sentAt() - pending->captured) : 0.,
+		     ms(client->pollStarted - client->sentAt()), ms(checked - client->pollStarted), ms(now - checked));
+		return false;
+	}
 	std::atomic<unsigned> canvasW{width}, canvasH{height};
 	std::unique_ptr<Client> client;
 	enum class Stage { Idle, Loading, Starting, Playing, Stopping };
@@ -305,6 +309,7 @@ struct Game {
 			return;
 #endif
 		auto p = client->poll(3000);
+		const auto checked = pending ? stamp() : 0;
 		if (p == Poll::Failed) {
 			const char *operation = stage == Stage::Loading ? "load" : stage == Stage::Starting ? "start" :
 						stage == Stage::Stopping ? "stop" : "update";
@@ -319,11 +324,8 @@ struct Game {
 			return;
 		}
 		if (p == Poll::Pending) {
-			if (stage == Stage::Playing && input && tick - submitted >= 4) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu pending frame=%llu age=%llu elapsed_ms=%.3f",
-				     session, submitted, tick - submitted, client->elapsedMs());
+			if (stage == Stage::Playing && input && !stopping && !validResponse(Check::Pending, checked, checked))
 				endRun(3);
-			}
 			return;
 		}
 		if (stage == Stage::Stopping) {
@@ -368,15 +370,9 @@ struct Game {
 			blog(LOG_INFO, "Broadcasteract running %ux%u input=%d", canvasW.load(), canvasH.load(),
 			     int(input != nullptr));
 		} else if (p == Poll::Applied && !stopping) {
-			if (input) {
-				auto &frame = frameFor(submitted);
-				if (frame.frame != submitted || tick - submitted >= 4) {
-					blog(LOG_WARNING, "Broadcasteract session=%llu expired frame=%llu slot=%llu age=%llu elapsed_ms=%.3f",
-					     session, submitted, frame.frame, tick - submitted, client->elapsedMs());
-					endRun(3);
-					return;
-				}
-				visible = &frame;
+			if (input && !validResponse(Check::Received, checked, checked)) {
+				endRun(3);
+				return;
 			}
 			auto &batch = client->result.batch;
 			obs_enter_graphics();
@@ -389,22 +385,29 @@ struct Game {
 			maxPrepare = (std::max)(maxPrepare, stamp() - beginPrepare);
 #endif
 			obs_leave_graphics();
+			if (input) {
+				auto now = stamp();
+#ifdef ACT_PROBE
+				if (commitClock)
+					now = commitClock(*pending);
+#endif
+				if (!validResponse(Check::Prepared, checked, now)) {
+					endRun(3);
+					return;
+				}
+			}
 			if (!ok || !sound.play(batch, *client->bank)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu output=%s frame=%llu", session,
 				     ok ? "audio" : "overlay", submitted);
 				endRun(3);
 				return;
 			}
+			visible = pending;
+			pending = nullptr;
 			++completed;
 #ifdef ACT_PROBE
 			if (observe)
 				observe();
-			else if (holdUntil && input) {
-				++ages[tick - submitted];
-				aligned &= visible && visible->frame == submitted && submitted > previousFrame &&
-					   overlay.batch.count && overlay.batch.ops[0].r.x == float(completed);
-				previousFrame = submitted;
-			}
 #endif
 		}
 		if (stopping || client->result.ended) {
@@ -432,9 +435,8 @@ struct Game {
 #ifdef ACT_PROBE
 	Channel *channel = nullptr;
 	std::function<void()> observe;
-	unsigned holdUntil = 0, ages[4]{};
-	bool aligned = true;
-	uint64_t previousFrame = 0;
+	std::function<int64_t(const Frame &)> commitClock;
+	unsigned holdUntil = 0, delayMs = 0, delayAt = 1, delayCount = 1;
 	unsigned captures = 0, repeats = 0, invalid = 0;
 	void (*present)(const Frame &, double, double) = nullptr;
 #endif
@@ -444,7 +446,7 @@ struct Game {
 		++generation;
 		cadence = {};
 		video = {};
-		visible = nullptr;
+		visible = pending = previous = nullptr;
 		for (auto &f : frames)
 			f.frame = 0;
 	}
@@ -622,9 +624,10 @@ struct Game {
 	bool capture(Frame &f, unsigned w, unsigned h, obs_source_t *source)
 	{
 		f.frame = 0;
-		if (!video.fps_num && !obs_get_video_info(&video))
-			return false;
-		f.update = cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den);
+		const bool configured = obs_get_video_info(&video) && video.fps_num && video.fps_den;
+		f.run = session;
+		f.budget = configured ? FixedStep::videoBudget(clockHz(), video.fps_num, video.fps_den) : 0;
+		f.update = configured && cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den);
 #ifdef ACT_PROBE
 		if (channel && !channel->probe)
 			f.update = true;
@@ -633,8 +636,8 @@ struct Game {
 			f.stage = gs_stagesurface_create(cols, rows, GS_RGBA);
 		if (!f.stage || !begin(f.image, w, h))
 			return false;
-#ifdef ACT_PROBE
 		f.captured = stamp();
+#ifdef ACT_PROBE
 		++captures;
 #endif
 		obs_source_video_render(source);
@@ -681,9 +684,7 @@ struct Game {
 #ifdef ACT_PROBE
 		f.mapMs = ms(stamp() - start);
 #endif
-		for (unsigned y = 0; y < rows; y++)
-			for (unsigned x = 0; x < cols; x++)
-				f.mask[y * cols + x] = p[y * stride + x * 4 + 3];
+		extractAlpha(f.mask, p, stride);
 		gs_stagesurface_unmap(f.stage);
 #ifdef ACT_PROBE
 		f.ready = stamp();
@@ -730,8 +731,10 @@ struct Game {
 		}
 		if (last != tick) {
 			last = tick;
-			auto &current = captureTarget();
-			if (!capture(current, w, h, source)) {
+			auto *current = captureTarget();
+			if (!current) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu no free video slot", session);
+			} else if (!capture(*current, w, h, source)) {
 				if (client) {
 					blog(LOG_WARNING, "Broadcasteract session=%llu capture failed frame=%llu", session, tick);
 					endRun(3);
@@ -740,32 +743,34 @@ struct Game {
 				reset();
 				return;
 			}
-			auto &prev = frameFor(tick - 1);
+			auto *candidate = previous;
+			previous = current;
 #ifdef ACT_PROBE
 			if (channel) {
 				Packet reply{};
 				if (channel->read(reply, tick) && reply.replyGeneration == generation) {
-					auto &f = frameFor(reply.replyFrame);
+					auto *match = std::find_if(std::begin(frames), std::end(frames),
+								   [&](const Frame &f) { return f.frame == reply.replyFrame; });
 					if (channel->appliedRun != generation) {
 						channel->appliedRun = generation;
 						channel->applied = 0;
 					}
 					auto trace = channel->find(reply.replyFrame);
-					if (f.frame != reply.replyFrame) {
+					if (match == std::end(frames) || channel->expired(tick, reply.replyFrame)) {
 						if (trace)
 							trace->end = "expired";
 						channel->halted = true;
 					} else if (reply.counter == channel->applied + 1 &&
-						   (channel->probe ? reply.value == f.rect.at(f.mask, 258, 270)
-								   : f.mask == reply.result)) {
+						   (channel->probe ? reply.value == match->rect.at(match->mask, 258, 270)
+								   : match->mask == reply.result)) {
 						++channel->applied;
 						if (trace) {
 							trace->end = "shown";
 							trace->shown = stamp();
 						}
-						visible = &f;
+						visible = match;
 						if (present)
-							present(f, ms(reply.finished - channel->sent),
+							present(*match, ms(reply.finished - channel->sent),
 								ms(stamp() - channel->sent));
 					} else {
 						if (trace)
@@ -780,10 +785,16 @@ struct Game {
 				return;
 			}
 #endif
-			if (prev.frame && prev.frame == tick - 1 && prev.update && read(prev)) {
+			if (current && current->budget && candidate && candidate->frame == tick - 1 && candidate->update &&
+			    (!client || (!client->busy() && !candidate->expired(stamp()))) && read(*candidate)) {
+				auto &prev = *candidate;
 				if (client) {
-					if (!client->busy()) {
+					if (!prev.expired(stamp())) {
 						submitted = prev.frame;
+#ifdef ACT_PROBE
+						const auto index = completed + 1;
+						client->delayMs = index >= delayAt && index - delayAt < delayCount ? delayMs : 0;
+#endif
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
 								    prev.rect, {}, measure())) {
 							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
@@ -791,11 +802,11 @@ struct Game {
 							endRun(3);
 							return;
 						}
+						pending = &prev;
 					}
-				} else
-
+				}
 #ifdef ACT_PROBE
-					if (channel) {
+				else if (channel) {
 					if (auto row = channel->find(prev.frame)) {
 						row->ready = prev.ready;
 						row->map = prev.mapMs;
@@ -809,6 +820,7 @@ struct Game {
 						present(prev, 0, 0);
 				}
 #else
+				else
 					visible = &prev;
 #endif
 			}
@@ -821,9 +833,8 @@ struct Game {
 				row->displayed = visible->frame;
 #endif
 		if (!manual && !visible && !path.empty() && last == tick && !obs_source_removed(source)) {
-			auto &fresh = frameFor(tick);
-			if (fresh.frame == tick && fresh.image)
-				draw(gs_texrender_get_texture(fresh.image), fresh.rect);
+			if (previous && previous->frame == tick && previous->image)
+				draw(gs_texrender_get_texture(previous->image), previous->rect);
 		}
 		if (!manual && visible && !obs_source_removed(source))
 			draw(gs_texrender_get_texture(visible->image), visible->rect);
