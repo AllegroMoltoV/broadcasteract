@@ -8,7 +8,7 @@ Broadcasteract は OBS Studio の映像と音量をゲーム入力に使う独�
 
 ## 対応するゲームZIP
 
-v0.3.0 で扱うゲームZIPを API版3 に統一する。旧ゲームZIPを使う場合は本体 v0.2.2 を使用する。ゲーム制作者向けに [移行手順](reference/game.md#旧ゲームzipの移行) を示す。
+v0.3.1 で使えるゲームZIPは API版3 に限る。旧ゲームZIPを使う場合は本体 v0.2.2 を使用する。ゲーム制作者向けに [移行手順](reference/game.md#旧ゲームzipの移行) を示す。
 
 公式 3 作品のうち、Dodge It! で映像入力の自動表示と回避判定、Balance It! で手動表示と物理演算、Spin It! で音量と動きの組み合わせを試せる。
 
@@ -17,7 +17,7 @@ v0.3.0 で扱うゲームZIPを API版3 に統一する。旧ゲームZIPを使�
 | 調べる内容 | 文書 |
 | --- | --- |
 | 日英の表記、入力と配置、時刻の区別 | [用語集](reference/term.md) |
-| v0.3.0 で守る動作と品質目標 | [ゲーム更新と描画の保証範囲](reference/runtime.md) |
+| v0.3.1 で守る動作と品質目標 | [ゲーム更新と描画の保証範囲](reference/runtime.md) |
 | 利用場面、対象範囲と合格条件 | [v0 の要件](reference/requirements.md) |
 | ZIP の構成、座標、JavaScript の呼び出し | [ゲームZIPと API](reference/game.md) |
 

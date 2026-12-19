@@ -1,6 +1,6 @@
 # 自作のゲームZIPを専用OBSで試す
 
-API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.3.0 で検証する。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
+API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.3.1 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
 
 ## 準備
 
@@ -61,7 +61,7 @@ function stop() {}
 
 試験スクリプトが「ゲーム開始」(`start`) と「ゲーム停止」(`stop`) を順に操作する。`run=1` が初回、`run=2` が再開後の記録である。ゲームが自ら終了した場合は `natural-end` と記録する。
 
-`tests/local.py` は起動する専用 OBS にだけ `ACT_AUDIO_DIAGNOSTICS=1` を渡す。診断対応の本体で [音声入力の診断](../reference/api2.md#制作時の音声入力の診断) を参照する。上の例で未割り当てなら `unassigned`、ミュート中の無音を受信すると `silent`、解除後に音量が上がると `signal` が出る。公開版 v0.3.0 で確認できるのはゲームの表示と操作ログまで。
+`tests/local.py` は起動する専用 OBS にだけ `ACT_AUDIO_DIAGNOSTICS=1` を渡す。ログの読み方は [音声入力の診断](../reference/api2.md#制作時の音声入力の診断) を参照する。上の例で未割り当てなら `unassigned`、ミュート中の無音を受信すると `silent`、解除後に音量が上がると `signal` が出る。v0.3.0 の本体を使うと音声入力の診断が出ない。
 
 専用 OBS の `act-test/frames` にある画像と `config/obs-studio/logs` のログを参照する。`act-test/inputs.json` に入力 ID と割り当て先を記録する。ログの `ACT local` で実行番号と操作を追い、各撮影要求に続く `ACT captured` で画像を特定する。各回の開始から約0.5秒後と、移動から0.5秒以上経過した時点で撮影する。上の音声比較例では両条件とも約2.5秒後に2枚目を撮る。開始直後の基準値 0 は本体の開始処理に基づく。終了時の実測値は各回の `Broadcasteract session status=0 updates=...` から取得する。
 
