@@ -11,12 +11,12 @@ build = Path(sys.argv[1]).resolve()
 inputs = {"camera": {"type": "video", "display": "manual"}, "mic": {"type": "audio"}}
 
 
-def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=3):
-    script = """
+def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=3, prefix="", start="", diagnostic=None):
+    script = prefix + """
     const p=physics;
     let i=0, a,b, hit=false, bounced=false;
     function check(x){if(!x) throw Error('check');}
-    function start(){}
+    function start(){""" + start + """}
     function update(dt){
     """ + body + """
     i++;
@@ -57,7 +57,25 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
             raise RuntimeError((name, version, result.stdout))
         if result.returncode != (fail or 0):
             raise RuntimeError((name, result.returncode))
+        if diagnostic is not None and (result.stdout.strip() != "run=rejected detail=" + diagnostic or result.stderr):
+            raise RuntimeError((name, result.stdout, result.stderr))
 
+
+run("syntax", "", fail=14, prefix="const value = ;", diagnostic="eval SyntaxError main.js:1:15")
+run("reference", "", fail=14, prefix="const value = missingName;", diagnostic="eval ReferenceError main.js:1:15")
+run("multiline", "", fail=14, prefix="// 日本語\r\n\nconst value = missingName;", diagnostic="eval ReferenceError main.js:3:15")
+run("startError", "", fail=14, start="missingName;", diagnostic="start")
+run("noStack", "", fail=14, prefix="Error.stackTraceLimit=0; missingName;", diagnostic="eval ReferenceError")
+run("customStack", "", fail=14, prefix="Error.prepareStackTrace=()=> '    at main.js:1:2'; missingName;",
+    diagnostic="eval ReferenceError")
+run("private", "", fail=14, prefix=r"throw 'C:\\Users\\private\\game.js';", diagnostic="eval")
+run("proxy", "", fail=14, prefix="throw new Proxy({}, {get(){while(true){}}, getPrototypeOf(){while(true){}}});",
+    diagnostic="eval")
+run("accessors", "", fail=14, prefix="""
+const e=new ReferenceError('private');
+for(const key of ['name','message','stack','toString']) Object.defineProperty(e,key,{get(){while(true){}}});
+throw e;""", diagnostic="eval ReferenceError main.js:2:13")
+run("evalLoop", "", fail=14, prefix="while(true){}", diagnostic="eval")
 
 run("profile", "check(i===0)")
 run("mixed", """

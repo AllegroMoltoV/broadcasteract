@@ -393,8 +393,8 @@ struct Game {
 		if (p == Poll::Failed) {
 			const char *operation = stage == Stage::Loading ? "load" : stage == Stage::Starting ? "start" :
 						stage == Stage::Stopping ? "stop" : "update";
-			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s",
-			     session, operation, client->failureReason, client->detail);
+			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s%s",
+			     session, operation, client->failureReason, client->detail, client->evalSuffix().c_str());
 			if (client->result.failure == Failure::Png) {
 				const auto &error = client->result.imageError;
 				blog(LOG_WARNING, "Broadcasteract session=%llu wic=%s hr=0x%08x", session, error.name(),

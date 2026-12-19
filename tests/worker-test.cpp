@@ -38,7 +38,7 @@ static int playPackage(const wchar_t *worker, const wchar_t *path, int frames)
 		return 13;
 	}
 	if (!c.submit(Action::Run, 1, 2) || !done(c, true)) {
-		printf("run=%s detail=%s\n", c.failureReason, c.detail);
+		printf("run=%s detail=%s%s\n", c.failureReason, c.detail, c.evalSuffix().c_str());
 		return 14;
 	}
 	if (frames) {

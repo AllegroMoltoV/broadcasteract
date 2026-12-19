@@ -134,7 +134,13 @@ struct ImageError {
 		}
 	}
 };
+enum class ErrorKind : uint32_t { Unknown, Syntax, Reference, Type, Range, Plain };
+struct EvalError {
+	ErrorKind kind;
+	uint32_t line, column;
+};
 struct Reply {
+	EvalError eval;
 	ImageError imageError;
 	Failure failure;
 #ifdef ACT_PROBE

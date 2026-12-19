@@ -3,6 +3,7 @@
 #include "process.hpp"
 #include "session.hpp"
 #include <cstring>
+#include <string>
 #include <memory>
 #include <string_view>
 namespace act {
@@ -99,6 +100,27 @@ public:
 	using Process::failureAt;
 	const char *failureReason = "not-submitted";
 	const char *detail = "none";
+	std::string evalSuffix() const
+	{
+		if (result.failure != Failure::Eval)
+			return {};
+		auto e = result.eval;
+		std::string s;
+		switch (e.kind) {
+		case ErrorKind::Syntax: s = " SyntaxError"; break;
+		case ErrorKind::Reference: s = " ReferenceError"; break;
+		case ErrorKind::Type: s = " TypeError"; break;
+		case ErrorKind::Range: s = " RangeError"; break;
+		case ErrorKind::Plain: s = " Error"; break;
+		default: return {};
+		}
+		if (e.line && e.line <= packageCapacity + 1) {
+			s += " main.js:" + std::to_string(e.line);
+			if (e.column && e.column <= packageCapacity + 1)
+				s += ":" + std::to_string(e.column);
+		}
+		return s;
+	}
 #ifdef ACT_PROBE
 	SIZE_T peakBytes() const
 	{

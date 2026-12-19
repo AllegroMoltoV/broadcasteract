@@ -2,6 +2,7 @@
 #pragma once
 #include "fixed-step.hpp"
 #include "session.hpp"
+#include "eval-error.hpp"
 #include <vector>
 #include <quickjs.h>
 #include <memory>
@@ -250,6 +251,7 @@ public:
 			JS_FreeRuntime(rt);
 	}
 	Failure failure = Failure::Runtime;
+	EvalError eval{};
 	bool start(const char *script, size_t size, const char *inputId = nullptr, unsigned canvasW = width,
 		   unsigned canvasH = height)
 	{
@@ -316,7 +318,7 @@ public:
 		if (rc < 0)
 			return false;
 		failure = Failure::Eval;
-		auto result = JS_Eval(ctx, script, size, "main.js", JS_EVAL_TYPE_GLOBAL);
+		auto result = evaluate(ctx, script, size, eval, deadline);
 		if (JS_IsException(result))
 			return false;
 		JS_FreeValue(ctx, result);
