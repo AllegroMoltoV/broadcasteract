@@ -46,6 +46,7 @@ int main(int argc, char **argv)
 		bool ok = false;
 		p->reply.batch.count = 0;
 		p->reply.failure = act::Failure::None;
+		p->reply.eval = {};
 		if (p->action == act::Action::Load && !generation && p->length < sizeof p->script) {
 			ok = pkg.load(p->script, p->length, p->bank);
 			if (!ok) {
@@ -105,6 +106,7 @@ int main(int argc, char **argv)
 			}
 		}
 		if (!ok && js) {
+			p->reply.eval = js->eval;
 			p->reply.failure = js->apiError != act::Failure::None ? js->apiError
 					   : p->action == act::Action::Update ? act::Failure::Update
 					   : p->action == act::Action::Stop   ? act::Failure::Stop

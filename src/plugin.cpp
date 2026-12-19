@@ -86,8 +86,7 @@ bool obs_module_load(void)
 			Choices choices{list, static_cast<Game *>(data)->owner};
 			obs_enum_sources(listInput, &choices);
 			obs_enum_scenes(listInput, &choices);
-			if (!manual)
-				obs_properties_add_text(p, "standby", TR("Standby"), OBS_TEXT_INFO);
+			obs_properties_add_text(p, "standby", manual ? TR("ManualStandby") : TR("Standby"), OBS_TEXT_INFO);
 		}
 		if (!audioId.empty()) {
 			auto name = std::string(TR("AudioInput")) + " " + audioId;
