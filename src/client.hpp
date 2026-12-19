@@ -51,6 +51,9 @@ public:
 #ifdef ACT_TRACE
 	struct Timing {
 		uint64_t generation, update, frame;
+		struct Capture {
+			int64_t start, drawn, staged, next, mapping, mapped, ready;
+		} capture;
 		int64_t sent, received, begin, end, signal, signalled;
 		struct Check {
 			int64_t start, finish;
@@ -61,7 +64,7 @@ public:
 		Check early[capacity], last;
 		unsigned polls;
 	};
-	Timing current{}, first{}, longest{}, latest{};
+	Timing current{}, first{}, slowCapture{}, longest{}, latest{};
 	void collectTiming()
 	{
 		if (!current.frame)
@@ -78,6 +81,8 @@ public:
 		}
 		if (!first.frame)
 			first = current;
+		if (current.capture.start && current.sent - current.capture.start > slowCapture.sent - slowCapture.capture.start)
+			slowCapture = current;
 		if (current.polls && current.last.start - current.sent > longest.last.start - longest.sent)
 			longest = current;
 		latest = current;

@@ -5,6 +5,7 @@
 #include <graphics/vec2.h>
 #include <graphics/matrix4.h>
 #include <mutex>
+#include <algorithm>
 #include <atomic>
 #include "mask.hpp"
 #include "fixed-step.hpp"
@@ -28,6 +29,9 @@ struct Frame {
 	Rect rect{};
 	bool update = false;
 	Mask mask{};
+#ifdef ACT_TRACE
+	int64_t drawn = 0, staged = 0, mapping = 0, mapped = 0, extracted = 0;
+#endif
 #ifdef ACT_PROBE
 	int64_t ready = 0;
 	double mapMs = 0;
@@ -283,11 +287,18 @@ struct Game {
 	void logTiming()
 	{
 		client->collectTiming();
-		uint64_t previous = 0;
-		for (auto *row : {&client->first, &client->longest, &client->latest}) {
-			if (!row->frame || row->frame == previous)
+		Client::Timing *rows[] = {&client->first, &client->slowCapture, &client->longest, &client->latest};
+		for (auto it = std::begin(rows); it != std::end(rows); ++it) {
+			auto *row = *it;
+			if (!row->frame || std::any_of(std::begin(rows), it, [row](auto *r) { return r->frame == row->frame; }))
 				continue;
-			previous = row->frame;
+			const auto &c = row->capture;
+			if (c.start)
+				blog(LOG_INFO,
+				     "Broadcasteract capture session=%llu update=%llu frame=%llu captured=%lld drawn=%lld"
+				     " staged=%lld next=%lld mapping=%lld mapped=%lld ready=%lld",
+				     row->generation, row->update, row->frame, c.start, c.drawn, c.staged, c.next,
+				     c.mapping, c.mapped, c.ready);
 			blog(LOG_INFO,
 			     "Broadcasteract trace session=%llu update=%llu frame=%llu hz=%lld sent=%lld received=%lld"
 			     " begin=%lld end=%lld signal=%lld signalled=%lld polls=%u",
@@ -687,6 +698,9 @@ struct Game {
 		++captures;
 #endif
 		obs_source_video_render(source);
+#ifdef ACT_TRACE
+		f.drawn = stamp();
+#endif
 #ifdef ACT_PROBE
 		if (channel) {
 			channel->capture(generation, tick, f.captured);
@@ -714,6 +728,9 @@ struct Game {
 		gs_blend_state_pop();
 		gs_texrender_end(reduced);
 		gs_stage_texture(f.stage, gs_texrender_get_texture(reduced));
+#ifdef ACT_TRACE
+		f.staged = stamp();
+#endif
 		f.rect = Rect::fit(w, h, canvasW.load(), canvasH.load());
 		f.frame = tick;
 		return true;
@@ -725,13 +742,22 @@ struct Game {
 #ifdef ACT_PROBE
 		auto start = stamp();
 #endif
+#ifdef ACT_TRACE
+		f.mapping = stamp();
+#endif
 		if (!gs_stagesurface_map(f.stage, &p, &stride))
 			return false;
+#ifdef ACT_TRACE
+		f.mapped = stamp();
+#endif
 #ifdef ACT_PROBE
 		f.mapMs = ms(stamp() - start);
 #endif
 		extractAlpha(f.mask, p, stride);
 		gs_stagesurface_unmap(f.stage);
+#ifdef ACT_TRACE
+		f.extracted = stamp();
+#endif
 #ifdef ACT_PROBE
 		f.ready = stamp();
 #endif
@@ -848,6 +874,10 @@ struct Game {
 							endRun(3);
 							return;
 						}
+#ifdef ACT_TRACE
+						client->current.capture = {prev.captured, prev.drawn, prev.staged, current->captured,
+									   prev.mapping, prev.mapped, prev.extracted};
+#endif
 						pending = &prev;
 					}
 				}

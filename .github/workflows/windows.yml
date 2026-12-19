@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [dodge, balance, spin]
+        game: ${{ fromJSON(github.event.pull_request.number == 23 && '["dodge","balance","spin","swap","swap-skip","shift","shift-skip"]' || '["dodge","balance","spin"]') }}
     needs: build
     runs-on: windows-2022
     timeout-minutes: 10
