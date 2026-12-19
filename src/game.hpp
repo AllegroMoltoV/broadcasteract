@@ -249,12 +249,19 @@ struct Game {
 			}
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
 			static std::once_flag prepareFont;
-			std::call_once(prepareFont, [] {
+			static const char *result = nullptr;
+			bool ran = false;
+			const auto start = stamp();
+			std::call_once(prepareFont, [&ran] {
+				ran = true;
 				Op label{};
 				label.r.w = 24;
 				strcpy_s(label.text, "0");
-				Overlay::raster(label, false);
+				Overlay::Preparation times;
+				result = Overlay::raster(label, times);
 			});
+			blog(LOG_INFO, "Broadcasteract session=%llu font=%s result=%s elapsed_ms=%.4f", gen,
+			     ran ? "warmup" : "reuse", result, ms(stamp() - start));
 			auto c = std::make_unique<Client>();
 			auto worker = std::filesystem::u8path(bin).parent_path() / L"broadcasteract-worker.exe";
 			if (!c->start(worker.wstring())) {
@@ -375,26 +382,35 @@ struct Game {
 				return;
 			}
 			auto &batch = client->result.batch;
+			Overlay::Preparation times;
+			const auto start = pending ? checked : stamp();
 			obs_enter_graphics();
+			const auto entered = stamp();
 #ifdef ACT_PROBE
-			auto beginPrepare = stamp();
 			maxJs = (std::max)(maxJs, client->result.jsTicks);
 #endif
-			bool ok = overlay.prepare(batch, *client->bank);
-#ifdef ACT_PROBE
-			maxPrepare = (std::max)(maxPrepare, stamp() - beginPrepare);
-#endif
+			bool ok = overlay.prepare(batch, *client->bank, times);
+			const auto prepared = stamp();
 			obs_leave_graphics();
-			if (input) {
-				auto now = stamp();
+			const auto finished = stamp();
+			auto now = finished;
 #ifdef ACT_PROBE
-				if (commitClock)
-					now = commitClock(*pending);
+			maxPrepare = (std::max)(maxPrepare, prepared - entered);
+			if (input && commitClock)
+				now = commitClock(*pending);
 #endif
-				if (!validResponse(Check::Prepared, checked, now)) {
-					endRun(3);
-					return;
-				}
+			const bool valid = !input || validResponse(Check::Prepared, checked, now);
+			if (!completed || !ok || !valid) {
+				blog(ok && valid ? LOG_INFO : LOG_WARNING,
+				     "Broadcasteract session=%llu prepare_update=%u total_ms=%.4f enter_ms=%.4f"
+				     " images=%u image_ms=%.4f labels=%u text_ms=%.4f upload_ms=%.4f other_ms=%.4f leave_ms=%.4f",
+				     session, completed + 1, ms(finished - start), ms(entered - start), times.imageCount,
+				     ms(times.images), times.textCount, ms(times.text - times.upload), ms(times.upload),
+				     ms(prepared - entered - times.images - times.text), ms(finished - prepared));
+			}
+			if (!valid) {
+				endRun(3);
+				return;
 			}
 			if (!ok || !sound.play(batch, *client->bank)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu output=%s frame=%llu", session,

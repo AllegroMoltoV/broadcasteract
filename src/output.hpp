@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "session.hpp"
+#include "process.hpp"
 #include <obs-module.h>
 #include <util/platform.h>
 #include <windows.h>
@@ -173,21 +174,26 @@ struct Overlay {
 		if (token)
 			Gdiplus::GdiplusShutdown(token);
 	}
-	static gs_texture_t *raster(const Op &o, bool upload = true)
+	struct Preparation {
+		int64_t images = 0, text = 0, upload = 0;
+		unsigned imageCount = 0, textCount = 0;
+	};
+	// Without a destination, warm the font on the loader thread without touching graphics resources.
+	static const char *raster(const Op &o, Preparation &times, Label *destination = nullptr)
 	{
 		using namespace Gdiplus;
 		wchar_t str[128];
 		if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, o.text, -1, str, 128))
-			return nullptr;
+			return "utf8";
 		Font font(L"Segoe UI", o.r.w, FontStyleBold, UnitPixel);
 		Bitmap scratch(1, 1);
 		Graphics measure(&scratch);
 		RectF bounds;
 		if (measure.MeasureString(str, -1, &font, PointF(0, 0), &bounds) != Ok)
-			return nullptr;
+			return "measure";
 		int w = int(ceil(bounds.Width)) + 2, h = int(ceil(bounds.Height)) + 2;
 		if (w < 1 || h < 1 || w > 8192 || h > 2048 || w * h > 1024 * 1024)
-			return nullptr;
+			return "bounds";
 		Bitmap canvas(w, h, PixelFormat32bppPARGB);
 		{
 			Graphics g(&canvas);
@@ -195,20 +201,24 @@ struct Overlay {
 			g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
 			SolidBrush white(Color(255, 255, 255, 255));
 			if (g.DrawString(str, -1, &font, PointF(0, 0), &white) != Ok)
-				return nullptr;
+				return "draw";
 		}
-		if (!upload)
-			return nullptr;
+		if (!destination)
+			return "ok";
 		BitmapData d{};
 		Gdiplus::Rect r(0, 0, w, h);
 		if (canvas.LockBits(&r, ImageLockModeRead, PixelFormat32bppPARGB, &d) != Ok)
-			return nullptr;
+			return "pixels";
 		auto ptr = static_cast<const uint8_t *>(d.Scan0);
-		auto tex = d.Stride == 4 * w ? gs_texture_create(w, h, GS_BGRA, 1, &ptr, 0) : nullptr;
+		if (d.Stride == 4 * w) {
+			const auto start = stamp();
+			destination->texture = gs_texture_create(w, h, GS_BGRA, 1, &ptr, 0);
+			times.upload += stamp() - start;
+		}
 		canvas.UnlockBits(&d);
-		return tex;
+		return destination->texture ? "ok" : "upload";
 	}
-	bool prepare(const Batch &next, const Bank &b)
+	bool prepare(const Batch &next, const Bank &b, Preparation &times)
 	{
 		count = 0;
 		for (unsigned i = 0; i < next.count; ++i) {
@@ -222,7 +232,10 @@ struct Overlay {
 				if (!image) {
 					auto a = b.items[o.id];
 					auto ptr = b.data + a.offset;
+					const auto start = stamp();
 					image = gs_texture_create(a.w, a.h, GS_BGRA, 1, &ptr, 0);
+					times.images += stamp() - start;
+					++times.imageCount;
 					if (!image)
 						return false;
 				}
@@ -232,7 +245,12 @@ struct Overlay {
 				if (l.size != o.r.w || strcmp(l.text, o.text)) {
 					if (l.texture)
 						gs_texture_destroy(l.texture);
-					l.texture = token ? raster(o) : nullptr;
+					l.texture = nullptr;
+					const auto start = stamp();
+					if (token)
+						raster(o, times, &l);
+					times.text += stamp() - start;
+					++times.textCount;
 					if (!l.texture)
 						return false;
 					l.size = o.r.w;
