@@ -2,6 +2,9 @@
 #pragma once
 #include "session.hpp"
 #include "process.hpp"
+#ifdef ACT_TRACE
+#include "update-trace.hpp"
+#endif
 #include <obs-module.h>
 #include <util/platform.h>
 #include <windows.h>
@@ -175,6 +178,10 @@ struct Overlay {
 			Gdiplus::GdiplusShutdown(token);
 	}
 	struct Preparation {
+#ifdef ACT_TRACE
+		TextTrace trace;
+		unsigned hits = 0;
+#endif
 		int64_t images = 0, text = 0, upload = 0;
 		unsigned imageCount = 0, textCount = 0;
 	};
@@ -182,6 +189,9 @@ struct Overlay {
 	static const char *raster(const Op &o, Preparation &times, Label *destination = nullptr)
 	{
 		using namespace Gdiplus;
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Start);
+#endif
 		wchar_t str[128];
 		if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, o.text, -1, str, 128))
 			return "utf8";
@@ -194,6 +204,9 @@ struct Overlay {
 		int w = int(ceil(bounds.Width)) + 2, h = int(ceil(bounds.Height)) + 2;
 		if (w < 1 || h < 1 || w > 8192 || h > 2048 || w * h > 1024 * 1024)
 			return "bounds";
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Measured);
+#endif
 		Bitmap canvas(w, h, PixelFormat32bppPARGB);
 		{
 			Graphics g(&canvas);
@@ -203,19 +216,38 @@ struct Overlay {
 			if (g.DrawString(str, -1, &font, PointF(0, 0), &white) != Ok)
 				return "draw";
 		}
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Drawn);
+		if (!destination && !times.trace.pixels)
+#else
 		if (!destination)
+#endif
 			return "ok";
 		BitmapData d{};
 		Gdiplus::Rect r(0, 0, w, h);
 		if (canvas.LockBits(&r, ImageLockModeRead, PixelFormat32bppPARGB, &d) != Ok)
 			return "pixels";
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Locked);
+		if (!destination) {
+			auto status = canvas.UnlockBits(&d);
+			times.trace.mark(TextTrace::Unlocked);
+			return status == Ok ? "ok" : "unlock";
+		}
+#endif
 		auto ptr = static_cast<const uint8_t *>(d.Scan0);
 		if (d.Stride == 4 * w) {
 			const auto start = stamp();
 			destination->texture = gs_texture_create(w, h, GS_BGRA, 1, &ptr, 0);
 			times.upload += stamp() - start;
 		}
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Uploaded);
+#endif
 		canvas.UnlockBits(&d);
+#ifdef ACT_TRACE
+		times.trace.mark(TextTrace::Unlocked);
+#endif
 		return destination->texture ? "ok" : "upload";
 	}
 	bool prepare(const Batch &next, const Bank &b, Preparation &times)
@@ -249,6 +281,9 @@ struct Overlay {
 					const auto start = stamp();
 					if (token)
 						raster(o, times, &l);
+#ifdef ACT_TRACE
+					times.trace.mark(TextTrace::Released);
+#endif
 					times.text += stamp() - start;
 					++times.textCount;
 					if (!l.texture)
@@ -256,6 +291,10 @@ struct Overlay {
 					l.size = o.r.w;
 					memcpy(l.text, o.text, sizeof o.text);
 				}
+#ifdef ACT_TRACE
+				else
+					++times.hits;
+#endif
 				texture = l.texture;
 				rect.w = float(gs_texture_get_width(texture));
 				rect.h = float(gs_texture_get_height(texture));

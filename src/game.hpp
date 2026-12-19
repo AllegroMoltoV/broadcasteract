@@ -31,6 +31,7 @@ struct Frame {
 	Mask mask{};
 #ifdef ACT_TRACE
 	int64_t drawn = 0, staged = 0, mapping = 0, mapped = 0, extracted = 0;
+	int64_t interval = 0;
 #endif
 #ifdef ACT_PROBE
 	int64_t ready = 0;
@@ -235,6 +236,9 @@ struct Game {
 	std::future<std::unique_ptr<Client>> loading;
 	std::atomic<unsigned> status{6};
 	unsigned completed = 0;
+#ifdef ACT_TRACE
+	SendTrace observation;
+#endif
 	uint64_t submitted = 0;
 	bool stopping = false;
 	static std::unique_ptr<Client> launch(std::string file, std::string bin, uint64_t gen)
@@ -256,16 +260,36 @@ struct Game {
 			static const char *result = nullptr;
 			bool ran = false;
 			const auto start = stamp();
-			std::call_once(prepareFont, [&ran] {
+			Overlay::Preparation times;
+			std::call_once(prepareFont, [&] {
 				ran = true;
 				Op label{};
 				label.r.w = 24;
 				strcpy_s(label.text, "0");
-				Overlay::Preparation times;
+#ifdef ACT_TRACE
+				char mode[16]{};
+				if (GetEnvironmentVariableA("ACT_TRACE_FONT", mode, sizeof mode) >= sizeof mode)
+					mode[0] = 0;
+				if (!strcmp(mode, "score")) {
+					times.trace.score = true;
+					label.r.w = 46;
+					strcpy_s(label.text, "000");
+				}
+				times.trace.pixels = label.r.w == 46 || !strcmp(mode, "pixels");
+#endif
 				result = Overlay::raster(label, times);
+#ifdef ACT_TRACE
+				times.trace.mark(TextTrace::Released);
+#endif
 			});
 			blog(LOG_INFO, "Broadcasteract session=%llu font=%s result=%s elapsed_ms=%.4f", gen,
 			     ran ? "warmup" : "reuse", result, ms(stamp() - start));
+#ifdef ACT_TRACE
+			if (ran) {
+				times.trace.report(gen, times.trace.score ? "score" : times.trace.pixels ? "pixels" : "baseline");
+				TextTrace::calibrate();
+			}
+#endif
 			auto c = std::make_unique<Client>();
 			auto worker = std::filesystem::u8path(bin).parent_path() / L"broadcasteract-worker.exe";
 			if (!c->start(worker.wstring())) {
@@ -286,6 +310,7 @@ struct Game {
 #ifdef ACT_TRACE
 	void logTiming()
 	{
+		observation.report(session);
 		client->collectTiming();
 		Client::Timing *rows[] = {&client->first, &client->slowCapture, &client->longest, &client->latest};
 		for (auto it = std::begin(rows); it != std::end(rows); ++it) {
@@ -441,6 +466,12 @@ struct Game {
 				now = commitClock(*pending);
 #endif
 			const bool valid = !input || validResponse(Check::Prepared, checked, now);
+#ifdef ACT_TRACE
+			observation.hits += times.hits;
+			observation.generated += times.textCount;
+			if ((!completed || !valid || !ok) && times.textCount == 1)
+				times.trace.report(session, "game");
+#endif
 			if (!completed || !ok || !valid) {
 				blog(ok && valid ? LOG_INFO : LOG_WARNING,
 				     "Broadcasteract session=%llu prepare_update=%u total_ms=%.4f enter_ms=%.4f"
@@ -462,6 +493,10 @@ struct Game {
 			visible = pending;
 			pending = nullptr;
 			++completed;
+#ifdef ACT_TRACE
+			if (visible)
+				observation.commit(finished - visible->captured);
+#endif
 #ifdef ACT_PROBE
 			if (observe)
 				observe();
@@ -606,6 +641,9 @@ struct Game {
 			uuid = selected;
 			wantsRun = run;
 			completed = 0;
+#ifdef ACT_TRACE
+			observation = {};
+#endif
 			if (path.empty()) {
 				publish(6);
 				return;
@@ -684,6 +722,9 @@ struct Game {
 		const bool configured = obs_get_video_info(&video) && video.fps_num && video.fps_den;
 		f.run = session;
 		f.budget = configured ? FixedStep::videoBudget(clockHz(), video.fps_num, video.fps_den) : 0;
+#ifdef ACT_TRACE
+		f.interval = f.budget ? clockHz() * video.fps_den / video.fps_num : 0;
+#endif
 		f.update = configured && cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den);
 #ifdef ACT_PROBE
 		if (channel && !channel->probe)
@@ -861,7 +902,8 @@ struct Game {
 			    (!client || (!client->busy() && !candidate->expired(stamp()))) && read(*candidate)) {
 				auto &prev = *candidate;
 				if (client) {
-					if (!prev.expired(stamp())) {
+					const auto beforeSend = stamp();
+					if (!prev.expired(beforeSend)) {
 						submitted = prev.frame;
 #ifdef ACT_PROBE
 						const auto index = completed + 1;
@@ -875,6 +917,8 @@ struct Game {
 							return;
 						}
 #ifdef ACT_TRACE
+						observation.observe(beforeSend - prev.captured, client->sentAt() - prev.captured,
+								    prev.budget, prev.interval);
 						client->current.capture = {prev.captured, prev.drawn, prev.staged, current->captured,
 									   prev.mapping, prev.mapped, prev.extracted};
 #endif
