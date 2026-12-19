@@ -88,23 +88,23 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 ### Play with your avatar
 
-Download the plugin ZIP and the game ZIP for the sample you want to play. The links below become available when v0.3.0 is published. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+Download the plugin ZIP and the game ZIP for the sample you want to play. The links below become available when v0.3.1 is published. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/broadcasteract-windows-x64.zip)
-- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Dodge-It.zip)
-- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Balance-It.zip)
-- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Spin-It.zip)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/broadcasteract-windows-x64.zip)
+- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Dodge-It.zip)
+- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Balance-It.zip)
+- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Spin-It.zip)
 
 <details>
 <summary>Verify the downloaded ZIP files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.3.0` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.3.1` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
 ```
 
 </details>
@@ -142,7 +142,9 @@ You may use the gameplay GIFs on this page commercially and redistribute them wi
 
 ### Release notes
 
-Broadcasteract v0.3.0 requires API version 3. Update the plugin and the sample game ZIPs together. Move drawing commands into `render()` and keep input, game logic and sound in `update(dt)`. To play API version 1 or 2 games without migrating them, use [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2). [Migration guide](docs/reference/game.md#旧ゲームzipの移行) · [API reference](docs/reference/api2.md) · [Examples](docs/tutorial/api2.md)
+v0.3.1 fixes a startup failure that could occur when multiple OBS instances started games at the same time. If you use v0.3.0, update only the plugin. Your API version 3 game ZIPs still work. For unmodified API version 1 or 2 games, use [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2).
+
+[Testing your own game](docs/how-to/local.md) · [Troubleshooting startup errors](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [Estimating asset sizes](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [Migration guide for API versions 1 and 2](docs/reference/game.md#旧ゲームzipの移行)
 
 ### Test environment
 
@@ -230,23 +232,23 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 ### 自分のアバターで遊ぶ
 
-本体ZIPと遊びたいゲームのZIPをダウンロードします。以下のリンクはv0.3.0の公開後に利用できます。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+本体ZIPと遊びたいゲームのZIPをダウンロードします。以下のリンクはv0.3.1の公開後に利用できます。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Dodge-It.zip)
-- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Balance-It.zip)
-- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.0/Spin-It.zip)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Dodge-It.zip)
+- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Balance-It.zip)
+- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.1/Spin-It.zip)
 
 <details>
 <summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.3.0`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.3.1`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.1
 ```
 
 </details>
@@ -284,7 +286,9 @@ gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source
 
 ### 更新情報
 
-Broadcasteract v0.3.0で使えるゲームZIPはAPI版3のみです。本体とサンプルのゲームZIPを一緒に更新してください。ゲーム制作者は描画命令を `render()` に移し、入力の読み取り、ゲームの進行、発音を `update(dt)` にまとめてください。API版1・2のゲームをそのまま遊ぶ場合は [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2) を使用してください。[移行手順](docs/reference/game.md#旧ゲームzipの移行) · [APIリファレンス](docs/reference/api2.md) · [最小例](docs/tutorial/api2.md)
+複数の OBS から同時にゲームを開始すると、一部のゲームが起動しない問題を v0.3.1 で修正しました。v0.3.0 をお使いの場合は本体だけを更新してください。API版3のゲームZIPを引き続き使えます。API版1・2のゲームをそのまま遊ぶ場合は [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2) を使用してください。
+
+[自作ゲームの試験](docs/how-to/local.md) · [ゲーム実行時のトラブルシューティング](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [素材の容量の見積もり](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [API版1・2 からの移行手順](docs/reference/game.md#旧ゲームzipの移行)
 
 ### 動作確認環境
 
