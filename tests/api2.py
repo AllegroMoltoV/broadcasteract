@@ -34,6 +34,22 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
             if name in ('playSound', 'soundInRender'):
                 path_wav = Path(__file__).resolve().parents[1] / 'samples/balance-it/audio/bell.wav'
                 z.write(path_wav, 'audio/bell.wav')
+        if name == "profile":
+            cmd = [build/'worker-test.exe', build/'broadcasteract-worker.exe', path]
+            with subprocess.Popen([cmd[0], '--hold-profile'], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True) as holder:
+                try:
+                    if holder.stdout.readline().strip() != "locked":
+                        raise RuntimeError("Could not hold the profile mutex")
+                    blocked = subprocess.run([*cmd, "1"], capture_output=True, text=True, timeout=30)
+                    if blocked.returncode != 12 or "launch=profile-lock error=0x000005b4" not in blocked.stdout:
+                        raise RuntimeError((blocked.returncode, blocked.stdout, blocked.stderr))
+                finally:
+                    holder.stdin.close()
+                    holder.wait(timeout=30)
+                if holder.returncode:
+                    raise RuntimeError("Could not release the profile mutex")
+            subprocess.run([*cmd, "--abandon-profile"], check=True, timeout=30)
         result = subprocess.run([build/'worker-test.exe', build/'broadcasteract-worker.exe', path, str(frames)],
                                 capture_output=True, text=True, timeout=30)
         print(name, result.stdout.strip(), result.stderr.strip(), flush=True)
@@ -43,6 +59,7 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
             raise RuntimeError((name, result.returncode))
 
 
+run("profile", "check(i===0)")
 run("mixed", """
 const m=input("mic").levels();
 check(m.available && m.rms===0.25 && m.peak===0.5);
