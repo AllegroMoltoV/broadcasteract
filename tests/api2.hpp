@@ -14,25 +14,22 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	samples.frames = 1024;
 	samples.data[0] = reinterpret_cast<uint8_t *>(impulse);
 	AudioWindow::receive(&window, nullptr, &samples, false);
-	auto silence = window.take();
-	check(silence.available && !silence.peak && !silence.rms && !window.take().available, "silence and gap");
+	auto silence = window.take().levels;
+	check(silence.available && !silence.peak && !silence.rms && !window.take().levels.available, "silence and gap");
 	impulse[5] = -0.5f;
 	AudioWindow::receive(&window, nullptr, &samples, false);
 	impulse[5] = 0;
 	for (int i = 0; i < 3; i++)
 		AudioWindow::receive(&window, nullptr, &samples, false);
-	auto pulse = window.take();
+	auto pulse = window.take().levels;
 	check(pulse.peak == 0.5f && pulse.rms == 0.5f / 64, "short pulse across four blocks");
 	window.channels = 2;
 	float right[1024]{};
 	right[10] = 1;
 	samples.data[1] = reinterpret_cast<uint8_t *>(right);
 	AudioWindow::receive(&window, nullptr, &samples, false);
-	auto stereo = window.take();
+	auto stereo = window.take().levels;
 	check(stereo.peak == 1 && fabs(stereo.rms - 1 / sqrt(2048.)) < 1e-6, "stereo channel energy");
-	for (unsigned k = 0; k <= AudioWindow::size; k++)
-		AudioWindow::receive(&window, nullptr, &samples, false);
-	check(!window.take().available, "audio backlog rejected");
 	auto one = obs_source_create("act_tone", "First signal", nullptr, nullptr);
 	auto two = obs_source_create("act_tone", "Second signal", nullptr, nullptr);
 	if (!one || !two) {
@@ -45,7 +42,7 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		auto settings = obs_data_create();
 		obs_data_set_string(settings, "package", file.c_str());
 		obs_data_set_string(settings, "input", obs_source_get_uuid(input));
-		obs_data_set_string(settings, "audioInput", obs_source_get_uuid(audio));
+		obs_data_set_string(settings, "audioInput", audio ? obs_source_get_uuid(audio) : "");
 		obs_source_update(source, settings);
 		obs_data_release(settings);
 		Sleep(300);
@@ -141,6 +138,32 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	check(wait(2), "combined start");
 	Sleep(250);
 	pixels(true);
+	// No producer is active on this fixture during the boundary checks.
+	auto expect = [&](const char *state, bool available, float peak) {
+		auto *meter = game->meter.get();
+		auto value = meter ? meter->take() : Levels{};
+		check(meter && meter->last && !strcmp(meter->last, state) && value.available == uint32_t(available) &&
+			      value.peak == peak && (peak ? value.rms > 0 : value.rms == 0),
+		      state);
+	};
+	graphics([&] {
+		expect("no-samples", false, 0);
+		if (!game->meter || !game->meter->window)
+			return;
+		auto receive = [&](unsigned count, bool muted) {
+			for (unsigned i = 0; i < count; ++i)
+				AudioWindow::receive(game->meter->window.get(), one, &samples, muted);
+		};
+		receive(AudioWindow::size, false);
+		expect("signal", true, 1);
+		receive(AudioWindow::size + 1, false);
+		expect("overflow", false, 0);
+		receive(1, true);
+		expect("silent", true, 0);
+		right[10] = 0;
+		receive(1, false);
+		expect("silent", true, 0);
+	});
 	auto playing = output();
 	check(baseline.count == 4096 && baseline.peak == 0.25f && playing.count == baseline.count &&
 		  playing.peak == baseline.peak,
@@ -188,10 +211,16 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	two = nullptr;
 	Sleep(240);
 	graphics([&] {
+		expect("removed", false, 0);
 		check(game->meter && !game->meter->source && game->overlay.count == 5 &&
 			  !strcmp(game->overlay.labels[4].text, "false,0,0"),
 		      "audio removed");
 	});
+	assign(nullptr);
+	graphics([&] { expect("unassigned", false, 0); });
+	assign(one);
+	graphics([&] { expect("no-samples", false, 0); });
+	signal(one, 0.5f, false);
 	click("reload");
 	Sleep(350);
 	check(wait(2), "combined reload");

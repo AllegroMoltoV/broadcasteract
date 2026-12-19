@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local o = obslua
+local capture = assert(loadfile(script_path() .. "capture.lua"))(o, script_path())
 local run, started, lastShot, moving, loud = 0, nil, 0, nil, false
 
 local function tone(on)
@@ -25,11 +26,7 @@ local function steer(offset)
     print("ACT installed steer " .. offset)
 end
 
-local function tick()
-    local game = o.obs_get_source_by_name("Game")
-    if not game then return end
-    local props = o.obs_source_properties(game)
-    local state = o.obs_property_description(o.obs_properties_get(props, "status"))
+local function step(game, props, state)
     if (run == 0 or run == 2) and (state == "Ready" or state == "Stopped") then
         steer(0)
         run = run + 1
@@ -59,8 +56,7 @@ local function tick()
             elseif t >= 7.4 then steer(220)
             elseif t >= 5 then steer(-220) end
         end
-        if now - lastShot >= 0.19 then
-            o.obs_frontend_take_screenshot()
+        if now - lastShot >= 0.19 and capture.take() then
             lastShot = now
         end
         if t >= 17 then
@@ -70,12 +66,9 @@ local function tick()
     elseif run >= 3 and state == "Stopped" then
         tone(false)
         assert(io.open(script_path() .. "stop", "w")):close()
-        print("ACT installed stopped")
-        o.timer_remove(tick)
+        return true
     end
-    o.obs_properties_destroy(props)
-    o.obs_source_release(game)
 end
 
-function script_load(settings) o.timer_add(tick, 50) end
-function script_unload() o.timer_remove(tick) end
+function script_load(settings) capture.start(step, 50) end
+function script_unload() capture.unload() end

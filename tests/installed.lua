@@ -1,12 +1,8 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local o = obslua
+local capture = assert(loadfile(script_path() .. "capture.lua"))(o, script_path())
 local run, moved, stopping = 0, false, false
-local function flag(name)
-    local f = io.open(script_path() .. name, "r")
-    if not f then return false end
-    f:close()
-    return true
-end
+local flag = capture.flag
 local shift, skip = flag("shift"), flag("skip")
 local function position(file)
     if shift then
@@ -26,11 +22,7 @@ local function position(file)
     o.obs_source_release(player)
 end
 local following = false
-local function tick()
-    local game = o.obs_get_source_by_name("Game")
-    if not game then return end
-    local props = o.obs_source_properties(game)
-    local state = o.obs_property_description(o.obs_properties_get(props, "status"))
+local function step(game, props, state)
     if (run == 0 and state == "Ready") or (run == 1 and stopping and state == "Stopped") then
         if run == 1 then position("left.png") end
         run, moved, stopping = run + 1, false, false
@@ -52,7 +44,7 @@ local function tick()
             end
             local request = (moving or following) and o.os_gettime_ns()
             local save = not (moving and skip)
-            if save then o.obs_frontend_take_screenshot() end
+            if save then save = capture.take() end
             if moving or following then
                 print(string.format("ACT installed %s %d start_ns=%.0f request_ns=%.0f save=%d",
                     moving and "moved" or "following", run, start or request, request, save and 1 or 0))
@@ -60,12 +52,9 @@ local function tick()
             following = moving
         end
     elseif run == 2 and stopping and state == "Stopped" then
-        print("ACT installed stopped")
-        o.timer_remove(tick)
+        return true
     end
-    o.obs_properties_destroy(props)
-    o.obs_source_release(game)
 end
 
-function script_load(settings) o.timer_add(tick, 300) end
-function script_unload() o.timer_remove(tick) end
+function script_load(settings) capture.start(step, 300) end
+function script_unload() capture.unload() end

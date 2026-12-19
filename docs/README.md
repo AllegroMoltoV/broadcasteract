@@ -2,7 +2,7 @@
 
 Broadcasteract は OBS Studio の映像と音量をゲーム入力に使う独立プラグインである。ゲーム制作者が JavaScript で動作を記述する。配信者がゲームZIPを選び、映像入力が必要なゲームに入力ソースを割り当てる。
 
-[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md)
+[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md) · [自作のゲームZIPを専用OBSで試す](how-to/local.md)
 
 [API版3 の物理演算・音声入力・描画変換](reference/api2.md) · [物理・音声・座標変換の最小例](tutorial/api2.md)
 

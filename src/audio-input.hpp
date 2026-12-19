@@ -27,6 +27,11 @@ inline bool validAudio(obs_source_t *owner, obs_source_t *s)
 	    &cycle);
 	return !cycle;
 }
+// Only levels cross the worker boundary. State names are static strings.
+struct AudioReading {
+	Levels levels;
+	const char *state;
+};
 struct AudioWindow {
 	struct Block {
 		double sum = 0;
@@ -67,7 +72,7 @@ struct AudioWindow {
 		s.blocks[h % size] = b;
 		s.head.store(h + 1, std::memory_order_release);
 	}
-	Levels take()
+	AudioReading take()
 	{
 		auto t = tail.load(std::memory_order_relaxed), end = head.load(std::memory_order_acquire);
 		Block total;
@@ -78,9 +83,11 @@ struct AudioWindow {
 			total.peak = (std::max)(total.peak, b.peak);
 		}
 		tail.store(end, std::memory_order_release);
-		if (overflow.exchange(false) || !total.samples)
-			return {};
-		return {float(std::sqrt(total.sum / total.samples)), total.peak, 1};
+		if (overflow.exchange(false))
+			return {{}, "overflow"};
+		if (!total.samples)
+			return {{}, "no-samples"};
+		return {{float(std::sqrt(total.sum / total.samples)), total.peak, 1}, total.peak > 0 ? "signal" : "silent"};
 	}
 };
 struct AudioInput {
@@ -91,16 +98,27 @@ struct AudioInput {
 	// until then even if the weak source expires concurrently with detach().
 	Window *listener = nullptr;
 	static void destroyed(void *ptr, calldata_t *) { delete static_cast<Window *>(ptr); }
+	const char *disconnected = "unassigned";
+	const char *last = nullptr;
+	bool diagnostics = false;
+	AudioReading read()
+	{
+		if (window) {
+			auto s = OBSGetStrongRef(source);
+			if (s && !obs_source_removed(s))
+				return window->take();
+			detach();
+			disconnected = "removed";
+		}
+		return {{}, disconnected};
+	}
 	Levels take()
 	{
-		if (!window)
-			return {};
-		auto s = OBSGetStrongRef(source);
-		if (!s || obs_source_removed(s)) {
-			detach();
-			return {};
-		}
-		return window->take();
+		auto result = read();
+		if (diagnostics && (!last || strcmp(last, result.state)))
+			blog(LOG_INFO, "Broadcasteract audio-input=%s", result.state);
+		last = result.state;
+		return result.levels;
 	}
 	void detach()
 	{
@@ -118,6 +136,10 @@ struct AudioInput {
 	void attach(obs_source_t *owner, const std::string &uuid)
 	{
 		detach();
+		char flag[2]{};
+		diagnostics = GetEnvironmentVariableA("ACT_AUDIO_DIAGNOSTICS", flag, sizeof flag) == 1 && flag[0] == '1';
+		last = nullptr;
+		disconnected = uuid.empty() ? "unassigned" : "unavailable";
 		if (uuid.empty() || !obs_get_audio())
 			return;
 		OBSSourceAutoRelease s = obs_get_source_by_uuid(uuid.c_str());
