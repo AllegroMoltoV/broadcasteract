@@ -189,20 +189,23 @@ struct Game {
 		return nullptr;
 	}
 	enum class Check { Pending, Received, Prepared };
-	bool validResponse(Check point, int64_t checked, int64_t now) const
+	bool validResponse(Check point, int64_t now)
 	{
-		if (pending && pending->frame == submitted && pending->run == session && !pending->expired(now))
-			return true;
-		const char *phase = point == Check::Pending ? "pending" : point == Check::Received ? "received" : "prepared";
-		blog(LOG_WARNING,
-		     "Broadcasteract session=%llu video=%s frame=%llu slot=%llu received=%d elapsed_ms=%.4f limit_ms=%.4f"
-		     " phase=%s capture_to_send_ms=%.4f send_to_poll_ms=%.4f poll_ms=%.4f prepare_ms=%.4f",
-		     session, pending && pending->expired(now) ? "deadline" : "identity", submitted,
-		     pending ? pending->frame : 0ULL, int(point != Check::Pending), pending ? ms(now - pending->captured) : 0.,
-		     pending ? ms(pending->budget) : 0., phase, pending ? ms(client->sentAt() - pending->captured) : 0.,
-		     ms(client->pollStarted - client->sentAt()), ms(checked - client->pollStarted), ms(now - checked));
-		return false;
+		if (!pending || pending->frame != submitted || pending->run != session) {
+			blog(LOG_WARNING, "Broadcasteract session=%llu video=identity frame=%llu slot=%llu",
+			     session, submitted, pending ? pending->frame : 0ULL);
+			return false;
+		}
+		// A submitted update may already have advanced the child. Keep its frame until commit.
+		if (pending->expired(now) && !late) {
+			late = true;
+			const char *phase = point == Check::Pending ? "pending" : point == Check::Received ? "received" : "prepared";
+			blog(LOG_DEBUG, "Broadcasteract session=%llu video=late frame=%llu phase=%s elapsed_ms=%.4f",
+			     session, submitted, phase, ms(now - pending->captured));
+		}
+		return true;
 	}
+	bool late = false;
 	std::atomic<unsigned> canvasW{width}, canvasH{height};
 	std::unique_ptr<Client> client;
 	enum class Stage { Idle, Loading, Starting, Playing, Stopping };
@@ -257,12 +260,16 @@ struct Game {
 			}
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
 			static std::once_flag prepareFont;
+#ifdef ACT_TRACE
 			static const char *result = nullptr;
 			bool ran = false;
 			const auto start = stamp();
+#endif
 			Overlay::Preparation times;
 			std::call_once(prepareFont, [&] {
+#ifdef ACT_TRACE
 				ran = true;
+#endif
 				Op label{};
 				label.r.w = 24;
 				strcpy_s(label.text, "0");
@@ -276,15 +283,15 @@ struct Game {
 					strcpy_s(label.text, "000");
 				}
 				times.trace.pixels = label.r.w == 46 || !strcmp(mode, "pixels");
-#endif
 				result = Overlay::raster(label, times);
-#ifdef ACT_TRACE
 				times.trace.mark(TextTrace::Released);
+#else
+				Overlay::raster(label, times);
 #endif
 			});
+#ifdef ACT_TRACE
 			blog(LOG_INFO, "Broadcasteract session=%llu font=%s result=%s elapsed_ms=%.4f", gen,
 			     ran ? "warmup" : "reuse", result, ms(stamp() - start));
-#ifdef ACT_TRACE
 			if (ran) {
 				times.trace.report(gen, times.trace.score ? "score" : times.trace.pixels ? "pixels" : "baseline");
 				TextTrace::calibrate();
@@ -397,7 +404,7 @@ struct Game {
 			return;
 		}
 		if (p == Poll::Pending) {
-			if (stage == Stage::Playing && input && !stopping && !validResponse(Check::Pending, checked, checked))
+			if (stage == Stage::Playing && input && !stopping && !validResponse(Check::Pending, checked))
 				endRun(3);
 			return;
 		}
@@ -443,20 +450,24 @@ struct Game {
 			blog(LOG_INFO, "Broadcasteract running %ux%u input=%d", canvasW.load(), canvasH.load(),
 			     int(input != nullptr));
 		} else if (p == Poll::Applied && !stopping) {
-			if (input && !validResponse(Check::Received, checked, checked)) {
+			if (input && !validResponse(Check::Received, checked)) {
 				endRun(3);
 				return;
 			}
 			auto &batch = client->result.batch;
 			Overlay::Preparation times;
+#ifdef ACT_TRACE
 			const auto start = pending ? checked : stamp();
+#endif
 			obs_enter_graphics();
-			const auto entered = stamp();
 #ifdef ACT_PROBE
+			const auto entered = stamp();
 			maxJs = (std::max)(maxJs, client->result.jsTicks);
 #endif
 			bool ok = overlay.prepare(batch, *client->bank, times);
+#ifdef ACT_PROBE
 			const auto prepared = stamp();
+#endif
 			obs_leave_graphics();
 			const auto finished = stamp();
 			auto now = finished;
@@ -465,13 +476,12 @@ struct Game {
 			if (input && commitClock)
 				now = commitClock(*pending);
 #endif
-			const bool valid = !input || validResponse(Check::Prepared, checked, now);
+			const bool valid = !input || validResponse(Check::Prepared, now);
 #ifdef ACT_TRACE
 			observation.hits += times.hits;
 			observation.generated += times.textCount;
 			if ((!completed || !valid || !ok) && times.textCount == 1)
 				times.trace.report(session, "game");
-#endif
 			if (!completed || !ok || !valid) {
 				blog(ok && valid ? LOG_INFO : LOG_WARNING,
 				     "Broadcasteract session=%llu prepare_update=%u total_ms=%.4f enter_ms=%.4f"
@@ -480,6 +490,7 @@ struct Game {
 				     ms(times.images), times.textCount, ms(times.text - times.upload), ms(times.upload),
 				     ms(prepared - entered - times.images - times.text), ms(finished - prepared));
 			}
+#endif
 			if (!valid) {
 				endRun(3);
 				return;
@@ -923,6 +934,7 @@ struct Game {
 									   prev.mapping, prev.mapped, prev.extracted};
 #endif
 						pending = &prev;
+						late = false;
 					}
 				}
 #ifdef ACT_PROBE

@@ -63,7 +63,6 @@ int main(int argc, char **argv)
 		} else if (p->action == act::Action::Run && !js && generation && generation == p->generation &&
 			   !pkg.code.empty()) {
 			js = std::make_unique<act::Runtime>();
-			js->modern = pkg.modern;
 			js->manual = pkg.manual;
 			js->audioId = pkg.audioId;
 			js->names = &pkg.names;

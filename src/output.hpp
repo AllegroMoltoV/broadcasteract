@@ -181,12 +181,12 @@ struct Overlay {
 #ifdef ACT_TRACE
 		TextTrace trace;
 		unsigned hits = 0;
-#endif
 		int64_t images = 0, text = 0, upload = 0;
 		unsigned imageCount = 0, textCount = 0;
+#endif
 	};
 	// Without a destination, warm the font on the loader thread without touching graphics resources.
-	static const char *raster(const Op &o, Preparation &times, Label *destination = nullptr)
+	static const char *raster(const Op &o, [[maybe_unused]] Preparation &times, Label *destination = nullptr)
 	{
 		using namespace Gdiplus;
 #ifdef ACT_TRACE
@@ -237,9 +237,13 @@ struct Overlay {
 #endif
 		auto ptr = static_cast<const uint8_t *>(d.Scan0);
 		if (d.Stride == 4 * w) {
+#ifdef ACT_TRACE
 			const auto start = stamp();
+#endif
 			destination->texture = gs_texture_create(w, h, GS_BGRA, 1, &ptr, 0);
+#ifdef ACT_TRACE
 			times.upload += stamp() - start;
+#endif
 		}
 #ifdef ACT_TRACE
 		times.trace.mark(TextTrace::Uploaded);
@@ -264,10 +268,14 @@ struct Overlay {
 				if (!image) {
 					auto a = b.items[o.id];
 					auto ptr = b.data + a.offset;
+#ifdef ACT_TRACE
 					const auto start = stamp();
+#endif
 					image = gs_texture_create(a.w, a.h, GS_BGRA, 1, &ptr, 0);
+#ifdef ACT_TRACE
 					times.images += stamp() - start;
 					++times.imageCount;
+#endif
 					if (!image)
 						return false;
 				}
@@ -278,14 +286,16 @@ struct Overlay {
 					if (l.texture)
 						gs_texture_destroy(l.texture);
 					l.texture = nullptr;
+#ifdef ACT_TRACE
 					const auto start = stamp();
+#endif
 					if (token)
 						raster(o, times, &l);
 #ifdef ACT_TRACE
 					times.trace.mark(TextTrace::Released);
-#endif
 					times.text += stamp() - start;
 					++times.textCount;
+#endif
 					if (!l.texture)
 						return false;
 					l.size = o.r.w;

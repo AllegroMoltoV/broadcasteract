@@ -328,6 +328,18 @@ void run()
 				  "voices.zip",     "invalid.zip",   "oversize.zip", "link.zip",      "traversal.zip",
 				  "duplicate.zip",  "exception.zip", "tail.zip"})
 			play(name, false, 3, 0, 0);
+		for (auto name : {"legacy1.zip", "legacy2.zip"}) {
+			play(name, true, 3, 0, 0);
+			auto saved = obs_source_get_settings(source);
+			auto props = obs_source_properties(source);
+			const auto message = obs_property_description(obs_properties_get(props, "status"));
+			check((dir / name).u8string() == obs_data_get_string(saved, "package") &&
+				      !strcmp(obs_data_get_string(saved, "input"), obs_source_get_uuid(input)) &&
+				      message && strstr(message, "v0.2.2"),
+			      "unsupported version retains assignments and identifies compatible plugin");
+			obs_properties_destroy(props);
+			obs_data_release(saved);
+		}
 		play("solo.zip", false, 0, 5, 640);
 		play("video.zip", false, 4, 0, 1280);
 		play("video.zip", true, 0, 5, 1280);
@@ -379,11 +391,11 @@ void run()
 			fixture->moving = false;
 			fixture->x = 208;
 		});
-		testApi2(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus);
+		testApi3(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus);
 		graphics([&] { fixture->moving = true; });
 		play("zip1048575.zip", false, 0, 1, 1280);
-		play("edge.zip", false, 0, 1, 8192);
-		play("id_max.zip", true, 0, 1, 8192);
+		play("edge.zip", false, 0, 2, 8192);
+		play("id_max.zip", true, 0, 2, 8192);
 		play("pixels.zip", false, 0, 1, 1280);
 		play("pcm.zip", false, 0, 1, 1280);
 		play("limit.zip", false, 0, 2, 1280);
@@ -405,12 +417,22 @@ void run()
 				fixture->ageNextInput = repeats > 1;
 				fixture->agedFrame = 0;
 				if (offset)
-					game->commitClock = [offset](const Frame &f) { return f.captured + f.budget + *offset; };
+					game->commitClock = [offset, &aligned](const Frame &f) {
+						const auto now = f.captured + f.budget + *offset;
+						// Check this boundary independently of delays before the synthetic clock.
+						aligned &= f.expired(now) == (*offset > 0);
+						return now;
+					};
 				game->observe = [&] {
 					auto f = game->visible;
 					aligned &= f && f->frame == game->submitted && f->frame > lastFrame &&
-						   game->tick - f->frame >= age && game->overlay.count &&
-						   game->overlay.draws[0].rect.x == float(game->completed);
+						   game->tick - f->frame >= age;
+					if (game->completed == 10)
+						aligned &= !game->overlay.count;
+					else
+						aligned &= game->overlay.count && game->overlay.draws[0].rect.x == float(game->completed);
+					if (offset && *offset > 0)
+						aligned &= game->late;
 					if (repeats > 1 && f) {
 						aligned &= fixture->agedFrame && f->frame > fixture->agedFrame;
 						blog(LOG_INFO, "ACT recovery update=%u frame=%llu age=%llu elapsed_ms=%.4f",
@@ -446,10 +468,14 @@ void run()
 		// Let the worker reply normally, but defer the first poll past the video budget.
 		const auto interval = clockHz() * info.fps_den / info.fps_num;
 		const auto budget = FixedStep::videoBudget(clockHz(), info.fps_num, info.fps_den);
-		timing(unsigned(budget / interval) + 2, 0, {}, true);
-		timing(2, 300, {}, true);
+		timing(unsigned(budget / interval) + 2, 0, {}, false);
+		timing(2, 300, {}, false);
 		for (int offset : {-1, 0, 1})
-			timing(2, 0, offset, offset > 0);
+			timing(2, 0, offset, false);
+		if (info.fps_num == 30 * info.fps_den) {
+			timing(2, 3300, {}, true);
+			timing(100, 0, {}, true);
+		}
 		{
 			Soundboard board;
 			auto bank = std::make_unique<Bank>();

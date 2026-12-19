@@ -4,7 +4,7 @@
 namespace act
 {
 template <typename Check, typename Graphics, typename Click, typename Wait>
-void testApi2(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
+void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
 	      Graphics graphics, Click click, Wait wait)
 {
 	AudioWindow window;

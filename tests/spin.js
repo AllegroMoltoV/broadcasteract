@@ -44,6 +44,7 @@ function step(n,r=0,x=.5,ok=true){
         stripeCenter=undefined;
         depth=commands=0;
         ctx.update(1/30);
+        if(!ended) ctx.render();
         assert.equal(depth,0);
         maxCommands=Math.max(maxCommands,commands);
         assert(commands<=64);
@@ -195,6 +196,6 @@ for(const direction of [-1,1]){
 }
 for(const [width,height] of [[1280,720],[405,720],[720,720],[1280,360]]){
     camera.bounds=()=>({x:0,y:0,width,height});
-    ctx.render(camera.bounds(),{available:true,rms:0});
+    step(1);
 }
 console.log('wall collision, spin failure, dodge, camera fit OK');

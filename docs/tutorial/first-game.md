@@ -5,7 +5,7 @@
 ## マニフェスト `manifest.json`
 
 ```json
-{"name":"Timer","version":"1.0","author":"Example","apiVersion":1,"width":1920,"height":1080,"inputs":{}}
+{"name":"Timer","version":"1.0","author":"Example","apiVersion":3,"width":1920,"height":1080,"inputs":{}}
 ```
 
 ## main.js
@@ -14,8 +14,10 @@
 let ticks = 0;
 function start() { ticks = 0; }
 function update(dt) {
-  draw.text(String(Math.floor(ticks / 30)), 100, 100, 64);
   ticks++;
+}
+function render() {
+  draw.text(String(Math.floor(ticks / 30)), 100, 100, 64);
 }
 function stop() {}
 ```
@@ -31,16 +33,24 @@ function stop() {}
 `manifest.json`の`"inputs":{}`を`"inputs":{"player":{"type":"video"}}`に変更します。`main.js`を次の内容に置き換えます。
 
 ```js
-let player;
+let player, alpha;
 function start() {
   player = input("player");
 }
 function update(dt) {
   const b = player.bounds();
-  const alpha = player.alphaAt(b.x + b.width / 2, b.y + b.height / 2);
+  alpha = player.alphaAt(b.x + b.width / 2, b.y + b.height / 2);
+}
+function render() {
   draw.text(alpha >= 0.5 ? "HIT" : "MISS", 100, 100, 64);
 }
 function stop() {}
 ```
 
 新しいゲームZIPを作り、ゲームソースのプロパティの「ゲームZIP」で選びます。「映像入力 player」で背景が透明なアバターのシーンを入力ソースに指定し、「ゲーム開始」を押します。入力映像の中央の不透明度が 50% 以上なら `HIT`、50% 未満なら `MISS` と表示されます。
+
+## 変更を試す
+
+`main.js` の表示を `HIT` から `TOUCH` に書き換え、同じ場所に同じ名前でゲームZIPを作り直します。保存が終わったら、ゲームソースのプロパティで「再読み込み」を押します。実行中のゲームは最初から始まります。停止中なら「ゲーム開始」を押します。入力映像の中央にアバターを移し、表示が `TOUCH` に変わることを確認します。
+
+結果画面を見せる場合は、表示したい時間だけ更新と描画を続け、その後の更新で `game.end()` を呼びます。終了を要求した更新で `render()` を呼び出さず、停止後にゲームの描画を消します。

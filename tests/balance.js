@@ -48,6 +48,7 @@ let peak=[0,0,0];
 function frame(){
     noodles=commands=ops=phys=depth=0;
     update(1/30);
+    if(!ended) render();
     peak=peak.map((v,i)=>Math.max(v,[commands,ops,phys][i]));
     assert(commands<=64 && ops<=256 && phys<=512 && bodies.length<=64 && depth===0);
 }
@@ -81,6 +82,7 @@ frame();
 assert.equal(score,48);assert.equal(phase,"win");
 for(let i=0;i<139;i++)frame();
 assert(ended);
+ended=false;
 phase="fall";score=47;
 bodies[boxes[47]].y=60;
 frame(); assert.equal(phase,"spill");assert.equal(score,47);

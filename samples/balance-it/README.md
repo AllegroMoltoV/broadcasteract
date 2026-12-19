@@ -2,7 +2,7 @@
 
 Copyright 2026 AllegroMoltoV. Code, artwork, synthesized sounds and generation tools are licensed under [GPL-2.0-or-later](../../LICENSE).
 
-[Play with your avatar](../../docs/how-to/play.md#balance-it) · [Gameplay](https://youtu.be/cfFiY2ynjLI) · [API version 2](../../docs/reference/api2.md)
+[Play with your avatar](../../docs/how-to/play.md#balance-it) · [Gameplay](https://youtu.be/cfFiY2ynjLI) · [API version 3](../../docs/reference/api2.md)
 
 From the repository root, run `python samples/balance-it/build.py Balance-It.zip` with a new output path. Keep the ZIP intact in OBS. Run `node tests/balance.js` for the simulated checks.
 

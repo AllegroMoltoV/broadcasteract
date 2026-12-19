@@ -4,9 +4,9 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path $Work).Path
 $prefix = "$root/sdk;$root/obs-studio-33.0.3/.deps/obs-deps-2026-10-23-x64"
-$trace = if ($TraceUpdates) {'ON'} else {'OFF'}
 foreach ($variant in 'plain','probe') {
     $probe = if ($variant -eq 'probe') {'ON'} else {'OFF'}
+    $trace = if ($TraceUpdates -and $variant -eq 'probe') {'ON'} else {'OFF'}
     cmake -S . -B "$root/$variant" -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_PREFIX_PATH=$prefix" "-DBROADCASTERACT_PROBE=$probe" "-DBROADCASTERACT_TRACE=$trace"
     cmake --build "$root/$variant" --config Release --parallel
 }
