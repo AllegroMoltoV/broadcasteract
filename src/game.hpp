@@ -279,8 +279,38 @@ struct Game {
 			return {};
 		}
 	}
+#ifdef ACT_TRACE
+	void logTiming()
+	{
+		client->collectTiming();
+		uint64_t previous = 0;
+		for (auto *row : {&client->first, &client->longest, &client->latest}) {
+			if (!row->frame || row->frame == previous)
+				continue;
+			previous = row->frame;
+			blog(LOG_INFO,
+			     "Broadcasteract trace session=%llu update=%llu frame=%llu hz=%lld sent=%lld received=%lld"
+			     " begin=%lld end=%lld signal=%lld signalled=%lld polls=%u",
+			     row->generation, row->update, row->frame, clockHz(), row->sent, row->received, row->begin,
+			     row->end, row->signal, row->signalled, row->polls);
+			auto check = [&](unsigned n, const Client::Timing::Check &p) {
+				blog(LOG_INFO,
+				     "Broadcasteract check session=%llu update=%llu frame=%llu poll=%u start=%lld finish=%lld state=%lu",
+				     row->generation, row->update, row->frame, n, p.start, p.finish, p.state);
+			};
+			for (unsigned i = 0; i < (std::min)(row->polls, Client::Timing::capacity); ++i)
+				check(i + 1, row->early[i]);
+			if (row->polls > Client::Timing::capacity)
+				check(row->polls, row->last);
+		}
+	}
+#endif
 	void endRun(unsigned reason)
 	{
+#ifdef ACT_TRACE
+		if (client)
+			logTiming();
+#endif
 		meter.reset();
 		bool loadFailed = stage == Stage::Loading && reason == 3;
 		sound.stop();

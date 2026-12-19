@@ -160,5 +160,11 @@ struct Message {
 	Rect rect;
 	Reply reply;
 	Bank bank;
+#ifdef ACT_TRACE
+	// Single writer. Publish the frame last at receipt, before any injected delay.
+	struct {
+		int64_t generation, update, frame, received, begin, end, signal, signalled;
+	} trace;
+#endif
 };
 } // namespace act

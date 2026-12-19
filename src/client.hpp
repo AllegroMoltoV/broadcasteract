@@ -48,6 +48,42 @@ public:
 	using Process::start;
 	int64_t sentAt() const { return sent; }
 	int64_t pollStarted = 0;
+#ifdef ACT_TRACE
+	struct Timing {
+		uint64_t generation, update, frame;
+		int64_t sent, received, begin, end, signal, signalled;
+		struct Check {
+			int64_t start, finish;
+			DWORD state;
+		};
+		// Bound storage even if the parent polls repeatedly without a reply.
+		static constexpr unsigned capacity = 4;
+		Check early[capacity], last;
+		unsigned polls;
+	};
+	Timing current{}, first{}, longest{}, latest{};
+	void collectTiming()
+	{
+		if (!current.frame)
+			return;
+		auto &mark = packet->trace;
+		auto read = [](int64_t &v) { return InterlockedCompareExchange64(&v, 0, 0); };
+		if (uint64_t(read(mark.frame)) == current.frame && uint64_t(read(mark.generation)) == current.generation &&
+		    uint64_t(read(mark.update)) == current.update) {
+			current.received = read(mark.received);
+			current.begin = read(mark.begin);
+			current.end = read(mark.end);
+			current.signal = read(mark.signal);
+			current.signalled = read(mark.signalled);
+		}
+		if (!first.frame)
+			first = current;
+		if (current.polls && current.last.start - current.sent > longest.last.start - longest.sent)
+			longest = current;
+		latest = current;
+		current = {};
+	}
+#endif
 	bool busy() const { return pending != 0; }
 #ifdef ACT_PROBE
 	unsigned delayMs = 0;
@@ -94,10 +130,21 @@ public:
 			packet->levels = levels;
 			packet->rect = rect;
 		}
+#ifdef ACT_TRACE
+		collectTiming();
+#endif
 		packet->action = action = a;
 		packet->generation = run = generation;
 		packet->frame = pending = frame;
 		sent = stamp();
+#ifdef ACT_TRACE
+		if (a == Action::Update) {
+			current.generation = generation;
+			current.update = updates + 1;
+			current.frame = frame;
+			current.sent = sent;
+		}
+#endif
 		if (!SetEvent(request.h)) {
 			abortRun("signal");
 			return false;
@@ -114,6 +161,14 @@ public:
 		if (ms(pollStarted - sent) >= timeoutMs)
 			return abortRun("timeout");
 		DWORD state = WaitForSingleObject(response.h, 0);
+#ifdef ACT_TRACE
+		if (current.frame) {
+			current.last = {pollStarted, stamp(), state};
+			if (current.polls < Timing::capacity)
+				current.early[current.polls] = current.last;
+			++current.polls;
+		}
+#endif
 		if (state == WAIT_TIMEOUT && !exited())
 			return Poll::Pending;
 		if (state != WAIT_OBJECT_0)
