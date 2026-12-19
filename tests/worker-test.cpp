@@ -33,7 +33,7 @@ static int playPackage(const wchar_t *worker, const wchar_t *path, int frames)
 			printf("exit=0x%08lx ", code);
 		if (c.result.failure == Failure::Png)
 			printf("wic=%s hr=0x%08x ", c.result.imageError.name(), unsigned(c.result.imageError.hr));
-		printf("load=%s detail=%s\n", c.failureReason, c.detail);
+		printf("load=%s detail=%s unsupported=%d\n", c.failureReason, c.detail, int(c.unsupported));
 		return 13;
 	}
 	if (!c.submit(Action::Run, 1, 2) || !done(c, true)) {
@@ -81,13 +81,29 @@ int wmain(int argc, wchar_t **argv)
 				return false;
 			}
 			return c.submit(Action::Start, 1, 1, nullptr, {},
-					"function start(){} function update(){} function stop(){}") &&
+					"function start(){} function update(){} function render(){} function stop(){}") &&
 			       done(c, true);
 		};
 		auto second = std::async(std::launch::async, launch);
 		bool first = launch();
 		if (!second.get() || !first)
 			return 10;
+	}
+	{
+		Process<Message> identity;
+		identity.pending = 42;
+		identity.run = 2;
+		auto reply = std::make_unique<Reply>();
+		reply->replyFrame = 42;
+		reply->replyGeneration = 1;
+		if (identity.matches(*reply))
+			return 21;
+		reply->replyGeneration = 2;
+		if (!identity.matches(*reply))
+			return 22;
+		reply->replyFrame = 41;
+		if (identity.matches(*reply))
+			return 23;
 	}
 	Mask mask{};
 	mask[0] = 255;
@@ -99,7 +115,7 @@ int wmain(int argc, wchar_t **argv)
 			return 2;
 		}
 		std::string code =
-			"let n=0;function start(){if(n)throw 1;}function update(dt){if(dt!==1/30||alphaAt(0,0)!==1)throw 2;n++}function stop(){if(n!==2)throw 3;}";
+			"let n=0;function start(){if(n)throw 1;}function update(dt){if(dt!==1/30||alphaAt(0,0)!==1)throw 2;n++}function render(){}function stop(){if(n!==2)throw 3;}";
 		if (mode == "exception")
 			code += "update=()=>{throw Error('test')};";
 		else if (mode != "normal" && mode != "timeout")

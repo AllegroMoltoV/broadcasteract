@@ -58,7 +58,7 @@ void scenario(std::ostream &out, obs_source_t *input, obs_source_t *other, const
 		check(ch.applied > 0 && game->visible, "startup");
 		generation = game->generation;
 		id = game->tick;
-		if (!game->frameFor(id).update)
+		if (!game->previous || !game->previous->update)
 			++id;
 		ch.next = fault;
 	});

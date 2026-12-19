@@ -158,10 +158,21 @@ function schedule() {
     nextX=BASE+side*(105+Math.min(55,(score-4)*6)+Math.random()*24);
 }
 
-function render(b,states) {
+let view;
+function prepareView(b, states) {
     const pos=physics.state(tray);
     const end=phase==="spill" || phase==="win";
     if (!end) scale+=(Math.min(1,365/((score+1)*H+145))-scale)*0.12;
+    view = {b, states, pos, end, phase};
+}
+
+function render() {
+    draw.image("town.png",0,0,1280,720);
+    if (!view) {
+        draw.image("wait.png",465,278,350,84);
+        return;
+    }
+    const {b, states, pos, end, phase} = view;
     const screenX=x=>BASE+(x-BASE)*scale;
     const tx=screenX(pos.x);
     const height=b.y+b.height-head.y;
@@ -204,14 +215,13 @@ function update(dt) {
         game.end();
         return;
     }
-    draw.image("town.png",0,0,1280,720);
+    view = null;
     const b=player.bounds(), p=locate(b);
     if (p) {
         track(p);
         missing=0;
     } else missing++;
     if (!head || (missing>8 && phase!=="spill" && phase!=="win")) {
-        draw.image("wait.png",465,278,350,84);
         return;
     }
     if (phase==="ready") {
@@ -220,9 +230,9 @@ function update(dt) {
         origin=head.x;
         goal=BASE;
         physics.step();
-        render(b,boxes.map(id=>physics.state(id)));
+        prepareView(b,boxes.map(id=>physics.state(id)));
         if (--countdown===0) phase="aim";
         return;
     }
-    render(b,advance(dt));
+    prepareView(b,advance(dt));
 }

@@ -147,6 +147,9 @@ struct Reply {
 	uint32_t manual;
 };
 struct Message {
+#ifdef ACT_PROBE
+	unsigned delayMs;
+#endif
 	// Provisional transport capacity for the standalone runtime tests.
 	char script[packageCapacity];
 	uint32_t length;
@@ -157,5 +160,11 @@ struct Message {
 	Rect rect;
 	Reply reply;
 	Bank bank;
+#ifdef ACT_TRACE
+	// Single writer. Publish the frame last at receipt, before any injected delay.
+	struct {
+		int64_t generation, update, frame, received, begin, end, signal, signalled;
+	} trace;
+#endif
 };
 } // namespace act

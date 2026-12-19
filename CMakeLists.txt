@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Based on obsproject/obs-plugintemplate 3e7d7ac3b5342cd7d9b88890b9c70b472d1520fc
 cmake_minimum_required(VERSION 3.28...3.30)
-project(broadcasteract VERSION 0.2.2 LANGUAGES C CXX)
+project(broadcasteract VERSION 0.3.0 LANGUAGES C CXX)
 find_package(libobs REQUIRED)
 add_library(broadcasteract MODULE src/plugin.cpp)
 target_link_libraries(broadcasteract PRIVATE OBS::libobs)
@@ -67,6 +67,15 @@ if(BROADCASTERACT_PROBE)
   add_test(NAME game-api COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/api2.py" "$<TARGET_FILE_DIR:worker-test>")
   target_link_libraries(mask-worker PRIVATE qjs box2d)
   set_property(TARGET mask-worker PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()
+
+option(BROADCASTERACT_TRACE "Log worker and parent update timing on session exit" OFF)
+if(BROADCASTERACT_TRACE AND BROADCASTERACT_PROBE)
+  foreach(target broadcasteract broadcasteract-worker worker-test)
+    if(TARGET ${target})
+      target_compile_definitions(${target} PRIVATE ACT_TRACE)
+    endif()
+  endforeach()
 endif()
 
 if(MSVC)

@@ -12,13 +12,21 @@ import uuid
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
+MOTION_CASES = ("swap", "swap-skip", "shift", "shift-skip")
 
 
-def prepare(config, work, game, balance, spin):
+def prepare(config, work, game, balance, spin, motion_case=None):
+    if motion_case is not None and (balance or spin or motion_case not in MOTION_CASES):
+        raise ValueError("Expected a Dodge It! motion comparison")
     shots = work / "frames"
     shots.mkdir(parents=True)
     script = "spin.lua" if spin else "balance.lua" if balance else "installed.lua"
     shutil.copyfile(Path(__file__).with_name(script), work / "installed.lua")
+    if motion_case:
+        if motion_case.startswith("shift"):
+            (work / "shift").touch()
+        if motion_case.endswith("-skip"):
+            (work / "skip").touch()
     width, height = (1280, 720) if balance or spin else (1920, 1080)
     if balance or spin:
         image = Image.new("RGBA", (width, height))
@@ -53,7 +61,7 @@ def prepare(config, work, game, balance, spin):
              "items": [{"name": "Player", "visible": False, "id": 1},
                        {"name": "Game", "visible": True, "id": 2}]}}],
         "modules": {"scripts-tool": [{"path": (work / "installed.lua").as_posix(), "settings": {}}]}}
-    if balance or spin:
+    if balance or spin or motion_case:
         stage = scene["sources"][-1]["settings"]
         game_settings = scene["sources"][1]["settings"]
         motion = str(uuid.uuid4())
@@ -93,7 +101,8 @@ def frames(process, config, work, *, natural_end=False):
             yield frame, path
         for log in (config / "logs").glob("*.txt"):
             text = log.read_text(encoding="utf8", errors="replace")
-            if not natural_end and "Broadcasteract session status=0" in text and not (work / "stop").exists():
+            if not natural_end and text.count("Broadcasteract session status=0") > sum(
+                    (work / mark).exists() for mark in ("first-stop", "stop")):
                 raise RuntimeError("Game ended before the first successful dodge")
             if "Broadcasteract session status=3" in text:
                 raise RuntimeError("Game execution failed")
@@ -126,22 +135,32 @@ def blue_bounds(frame, box):
 
 
 def play(process, config, work):
-    initial = None
+    initial, run = None, 1
     for frame, path in frames(process, config, work):
+        if run == 2:
+            mark = work / "restarted"
+            if not mark.exists() or path.stat().st_mtime_ns <= mark.stat().st_mtime_ns:
+                continue
         score = score_mask(frame, (319, 58, 445, 118))
         if initial is None:
             # Only move once the first beat is lit and we have the baseline.
             r, g, b = ImageStat.Stat(frame.crop((104, 158, 116, 164))).median
             if r > b and g > b and has_ink(score):
                 initial = score
-                (work / "aim").touch()
+                (work / f"aim{run}").touch()
         elif not (work / "stop").exists():
-            # Only CLEAR! has mint letters in the result panel.
-            colors = frame.crop((740, 810, 1180, 920)).getcolors(440 * 110)
-            mint = sum(count for count, (r, g, b) in colors if g > b > r and g > 200)
-            if mint and changed_score(initial, score) and blue_bounds(frame, (1380, 360, 1460, 440)):
-                print("ACT installed CLEAR and score changed", path.name)
-                (work / "stop").touch()
+            # The expanding wave can cross the HUD and the result area before impact.
+            # CLEAR! has mint borders on both sides at every panel width (560..640).
+            def border(left, right):
+                return any(g > b > r and g > 200 for r, g, b in
+                           frame.crop((left, 864, right, 867)).get_flattened_data())
+
+            if (border(640, 720) and border(1200, 1280) and changed_score(initial, score)
+                    and blue_bounds(frame, (1380, 360, 1460, 440))):
+                print("ACT installed CLEAR and score changed", run, path.name)
+                (work / ("first-stop" if run == 1 else "stop")).touch()
+                if run == 1:
+                    initial, run = None, 2
     if initial is None or not (work / "stop").exists():
         raise RuntimeError("Missing Dodge It! aim or successful dodge")
 
@@ -257,12 +276,12 @@ def play_spin(process, config, work):
         raise RuntimeError(f"Missing Spin It! output: {phase}")
 
 
-def check(exe, config, work, game, args=()):
+def check(exe, config, work, game, args=(), *, motion_case=None):
     if config.exists():
         raise RuntimeError("Refusing to modify an existing OBS profile")
     balance = game.name == "Balance-It.zip"
     spin = game.name == "Spin-It.zip"
-    prepare(config, work, game, balance, spin)
+    prepare(config, work, game, balance, spin, motion_case)
     process = subprocess.Popen([exe, "--disable-updater", "--disable-shutdown-check", *args],
                                cwd=exe.parent, creationflags=subprocess.CREATE_NO_WINDOW)
     try:
@@ -289,6 +308,10 @@ if __name__ == "__main__":
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         raise SystemExit("Run only on a GitHub-hosted VM")
     sys.stdout.reconfigure(encoding="utf-8")
+    case = sys.argv[1]
+    motion = case if case in MOTION_CASES else None
+    game = "dodge" if motion else case
     check(Path(os.environ["ProgramFiles"]) / "obs-studio/bin/64bit/obs64.exe",
           Path(os.environ["APPDATA"]) / "obs-studio", ROOT / ".tmp/installed",
-          ROOT / ".tmp/dist" / {"spin": "Spin-It.zip", "balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[sys.argv[1]])
+          ROOT / ".tmp/dist" / {"spin": "Spin-It.zip", "balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[game],
+          motion_case=motion)

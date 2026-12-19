@@ -4,7 +4,7 @@
 namespace act
 {
 template <typename Check, typename Graphics, typename Click, typename Wait>
-void testApi2(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
+void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
 	      Graphics graphics, Click click, Wait wait)
 {
 	AudioWindow window;
@@ -151,9 +151,9 @@ void testApi2(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		received = false;
 		graphics([&] {
 			game->observe = [&, value, mute] {
-				if (game->overlay.batch.count != 5)
+				if (game->overlay.count != 5)
 					return;
-				auto text = game->overlay.batch.ops[4].text;
+				auto text = game->overlay.labels[4].text;
 				if (!strcmp(text, mute		  ? "true,0,0"
 						  : value == 0.5f ? "true,0.5,0.5"
 								  : "true,0.25,0.25"))
@@ -188,8 +188,8 @@ void testApi2(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	two = nullptr;
 	Sleep(240);
 	graphics([&] {
-		check(game->meter && !game->meter->source && game->overlay.batch.count == 5 &&
-			  !strcmp(game->overlay.batch.ops[4].text, "false,0,0"),
+		check(game->meter && !game->meter->source && game->overlay.count == 5 &&
+			  !strcmp(game->overlay.labels[4].text, "false,0,0"),
 		      "audio removed");
 	});
 	click("reload");

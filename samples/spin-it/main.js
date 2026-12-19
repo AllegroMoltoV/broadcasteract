@@ -155,7 +155,9 @@ function world(){
     }
     draw.restore();
 }
-function render(b,level){
+let viewBounds, viewLevel;
+function render(){
+    const b=viewBounds, level=viewLevel;
     world();
     if(s.turn) img("rush",640,360,1280,720);
     img("deck",640,360,1280,720);
@@ -201,6 +203,6 @@ function update(dt){
     }else if(s.phase!=="over" && x!==null && level.available){
         calibrate(x,level.rms);
     }
-    render(b,level);
+    viewBounds=b;
+    viewLevel=level;
 }
-

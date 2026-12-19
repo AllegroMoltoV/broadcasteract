@@ -19,7 +19,13 @@ class Runtime {
 	Clock::time_point deadline{};
 	std::chrono::milliseconds limit;
 	static int interrupt(JSContext *, void *p) { return Clock::now() >= static_cast<Runtime *>(p)->deadline; }
-	JSValue update = JS_UNDEFINED;
+	JSValue update = JS_UNDEFINED, render = JS_UNDEFINED, shutdown = JS_UNDEFINED;
+	bool drawing = false;
+	static JSValue wrongPhase(JSContext *c)
+	{
+		selfOf(c)->bad = true;
+		return JS_ThrowTypeError(c, "Operation not allowed in this phase");
+	}
 	const Mask *mask = nullptr;
 	Rect rect{};
 	std::string id;
@@ -28,8 +34,8 @@ class Runtime {
 	static JSValue bounds(JSContext *c, JSValueConst, int, JSValueConst *)
 	{
 		auto s = selfOf(c);
-		if (!s->mask)
-			return JS_ThrowTypeError(c, "No frame");
+		if (!s->mask || s->drawing)
+			return wrongPhase(c);
 		auto v = JS_NewObject(c);
 		auto r = s->rect;
 		JS_SetPropertyStr(c, v, "x", JS_NewFloat64(c, r.x));
@@ -41,6 +47,8 @@ class Runtime {
 	static JSValue input(JSContext *c, JSValueConst, int n, JSValueConst *a)
 	{
 		auto s = selfOf(c);
+		if (s->drawing)
+			return wrongPhase(c);
 		if (!n || !JS_IsString(a[0]))
 			return JS_ThrowTypeError(c, "Invalid input");
 		size_t len;
@@ -64,6 +72,8 @@ class Runtime {
 	}
 	static JSValue finish(JSContext *c, JSValueConst, int, JSValueConst *)
 	{
+		if (!selfOf(c)->mask || selfOf(c)->drawing)
+			return wrongPhase(c);
 		selfOf(c)->ended = true;
 		return JS_UNDEFINED;
 	}
@@ -71,8 +81,8 @@ class Runtime {
 	static JSValue alphaAt(JSContext *ctx, JSValueConst, int argc, JSValueConst *args)
 	{
 		auto self = static_cast<Runtime *>(JS_GetContextOpaque(ctx));
-		if (!self->mask)
-			return JS_ThrowTypeError(ctx, "No active video frame");
+		if (!self->mask || self->drawing)
+			return wrongPhase(ctx);
 		double x, y;
 		if (argc != 2 || !JS_IsNumber(args[0]) || !JS_IsNumber(args[1]) || JS_ToFloat64(ctx, &x, args[0]) < 0 ||
 		    JS_ToFloat64(ctx, &y, args[1]) < 0 || !std::isfinite(x) || !std::isfinite(y))
@@ -96,6 +106,8 @@ public:
 	static JSValue simulate(JSContext *c, JSValueConst, int n, JSValueConst *a)
 	{
 		auto s = selfOf(c);
+		if (s->drawing)
+			return wrongPhase(c);
 		if (!s->physics)
 			s->physics = std::make_unique<Physics>();
 		auto v = s->physics->invoke(c, n, a, s->mask != nullptr);
@@ -103,13 +115,15 @@ public:
 			s->apiError = Failure::Physics;
 		return v;
 	}
-	bool modern = false, manual = false;
+	bool manual = false;
 	std::string audioId;
 	Levels levels{};
 	Failure apiError = Failure::None;
 	static JSValue readLevels(JSContext *c, JSValueConst, int, JSValueConst *)
 	{
 		auto s = selfOf(c);
+		if (s->drawing)
+			return wrongPhase(c);
 		if (!s->mask) {
 			s->apiError = Failure::Audio;
 			return JS_ThrowTypeError(c, "Call levels() during update");
@@ -131,7 +145,7 @@ public:
 			s->bad = true;
 			return JS_ThrowRangeError(c, "Check draw arguments, transform limit and save/restore pairs");
 		};
-		if (!s->mask || ++s->transforms > 4 * maxOps || n != (op == Rotate ? 1 : op <= Restore ? 0 : 2))
+		if (!s->drawing || ++s->transforms > 4 * maxOps || n != (op == Rotate ? 1 : op <= Restore ? 0 : 2))
 			return fail();
 		double v[2]{};
 		for (int i = 0; i < n; ++i)
@@ -178,7 +192,7 @@ public:
 			s->bad = true;
 			return JS_ThrowTypeError(c, "Invalid media command");
 		};
-		if (!s->batch || !s->mask || s->batch->count >= maxOps ||
+		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->count >= maxOps ||
 		    n != (K == Kind::Sound			   ? 1
 			  : (K == Kind::Image || K == Kind::Video) ? 5
 								   : 4) ||
@@ -227,6 +241,8 @@ public:
 	~Runtime()
 	{
 		if (ctx) {
+			JS_FreeValue(ctx, shutdown);
+			JS_FreeValue(ctx, render);
 			JS_FreeValue(ctx, update);
 			JS_FreeContext(ctx);
 		}
@@ -261,7 +277,7 @@ public:
 			JS_SetPropertyStr(ctx, draw, "image", JS_NewCFunction(ctx, emit<Kind::Image>, "image", 5));
 			JS_SetPropertyStr(ctx, draw, "text", JS_NewCFunction(ctx, emit<Kind::Text>, "text", 4));
 			JS_SetPropertyStr(ctx, audio, "play", JS_NewCFunction(ctx, emit<Kind::Sound>, "play", 1));
-			if (modern) {
+			{
 				auto make =
 				    JS_Eval(ctx, physicsApi, sizeof(physicsApi) - 1, "physics.js", JS_EVAL_TYPE_GLOBAL);
 				auto native = JS_NewCFunction(ctx, simulate, "physics", 0);
@@ -306,7 +322,10 @@ public:
 		JS_FreeValue(ctx, result);
 		global = JS_GetGlobalObject(ctx);
 		auto init = JS_GetPropertyStr(ctx, global, "start");
+		shutdown = JS_GetPropertyStr(ctx, global, "stop");
 		update = JS_GetPropertyStr(ctx, global, "update");
+		if (inputId)
+			render = JS_GetPropertyStr(ctx, global, "render");
 		JS_FreeValue(ctx, global);
 		failure = Failure::Start;
 		auto started = JS_Call(ctx, init, JS_UNDEFINED, 0, nullptr);
@@ -314,7 +333,7 @@ public:
 		if (JS_IsException(started))
 			return false;
 		JS_FreeValue(ctx, started);
-		if (!JS_IsFunction(ctx, update))
+		if (bad || !JS_IsFunction(ctx, shutdown) || !JS_IsFunction(ctx, update) || (inputId && !JS_IsFunction(ctx, render)))
 			return false;
 		failure = Failure::Deadline;
 		return Clock::now() < deadline;
@@ -331,8 +350,15 @@ public:
 		rect = r;
 		auto dt = JS_NewFloat64(ctx, FixedStep::seconds);
 		auto val = JS_Call(ctx, update, JS_UNDEFINED, 1, &dt);
-		mask = nullptr;
 		JS_FreeValue(ctx, dt);
+		// A single update owns the time budget, command count and response.
+		if (!JS_IsException(val) && !ended && !bad && !JS_IsUndefined(render) && Clock::now() < deadline) {
+			JS_FreeValue(ctx, val);
+			drawing = true;
+			val = JS_Call(ctx, render, JS_UNDEFINED, 0, nullptr);
+			drawing = false;
+		}
+		mask = nullptr;
 		if (JS_IsException(val))
 			return false;
 		bool valid = !probeValue || (JS_IsNumber(val) && JS_ToUint32(ctx, probeValue, val) == 0);
@@ -344,12 +370,8 @@ public:
 	bool stop()
 	{
 		deadline = Clock::now() + limit;
-		auto global = JS_GetGlobalObject(ctx);
-		auto fn = JS_GetPropertyStr(ctx, global, "stop");
-		JS_FreeValue(ctx, global);
-		auto v = JS_Call(ctx, fn, JS_UNDEFINED, 0, nullptr);
-		JS_FreeValue(ctx, fn);
-		bool ok = !JS_IsException(v) && Clock::now() < deadline;
+		auto v = JS_Call(ctx, shutdown, JS_UNDEFINED, 0, nullptr);
+		bool ok = !bad && !JS_IsException(v) && Clock::now() < deadline;
 		JS_FreeValue(ctx, v);
 		return ok;
 	}

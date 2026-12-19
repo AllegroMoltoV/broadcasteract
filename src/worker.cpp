@@ -25,6 +25,24 @@ int main(int argc, char **argv)
 	act::Package pkg{};
 	uint64_t generation = 0, count = 0, last = 0;
 	while (WaitForSingleObject(handle(2), INFINITE) == WAIT_OBJECT_0) {
+#ifdef ACT_TRACE
+		auto now = [] {
+			LARGE_INTEGER t;
+			QueryPerformanceCounter(&t);
+			return t.QuadPart;
+		};
+		auto *mark = p->action == act::Action::Update ? &p->trace : nullptr;
+		if (mark) {
+			InterlockedExchange64(&mark->received, now());
+			InterlockedExchange64(&mark->begin, 0);
+			InterlockedExchange64(&mark->end, 0);
+			InterlockedExchange64(&mark->signal, 0);
+			InterlockedExchange64(&mark->signalled, 0);
+			InterlockedExchange64(&mark->generation, p->generation);
+			InterlockedExchange64(&mark->update, count + 1);
+			InterlockedExchange64(&mark->frame, p->frame);
+		}
+#endif
 		bool ok = false;
 		p->reply.batch.count = 0;
 		p->reply.failure = act::Failure::None;
@@ -45,7 +63,6 @@ int main(int argc, char **argv)
 		} else if (p->action == act::Action::Run && !js && generation && generation == p->generation &&
 			   !pkg.code.empty()) {
 			js = std::make_unique<act::Runtime>();
-			js->modern = pkg.modern;
 			js->manual = pkg.manual;
 			js->audioId = pkg.audioId;
 			js->names = &pkg.names;
@@ -61,12 +78,20 @@ int main(int argc, char **argv)
 		} else if (js && generation == p->generation && p->frame > last) {
 			if (p->action == act::Action::Update) {
 #ifdef ACT_PROBE
+				if (p->delayMs)
+					Sleep(p->delayMs);
 				js->sample = {};
 				LARGE_INTEGER start, end;
 				QueryPerformanceCounter(&start);
 #endif
 				js->levels = p->levels;
+#ifdef ACT_TRACE
+				InterlockedExchange64(&mark->begin, now());
+#endif
 				ok = js->step(p->alpha, p->rect);
+#ifdef ACT_TRACE
+				InterlockedExchange64(&mark->end, now());
+#endif
 #ifdef ACT_PROBE
 				QueryPerformanceCounter(&end);
 				p->reply.jsTicks = end.QuadPart - start.QuadPart;
@@ -91,8 +116,16 @@ int main(int argc, char **argv)
 		p->reply.ended = js && js->ended;
 		p->reply.unsupported = pkg.unsupported;
 		p->reply.ok = ok;
+#ifdef ACT_TRACE
+		if (mark)
+			InterlockedExchange64(&mark->signal, now());
+#endif
 		if (!SetEvent(handle(3)))
 			return 4;
+#ifdef ACT_TRACE
+		if (mark)
+			InterlockedExchange64(&mark->signalled, now());
+#endif
 		if (!ok)
 			return 5;
 	}

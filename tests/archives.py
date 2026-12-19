@@ -35,6 +35,7 @@ with zipfile.ZipFile(dist / 'broadcasteract-windows-x64.zip') as archive:
 with zipfile.ZipFile(dist / 'Dodge-It.zip') as archive:
     assert archive.testzip() is None
     assert archive.comment == Path('LICENSE').read_bytes()
+    assert json.loads(archive.read('manifest.json'))['apiVersion'] == 3
     for name in ('manifest.json', 'main.js'):
         assert archive.read(name) == (Path('samples/dodge-it') / name).read_bytes()
     print('Game ZIP verified:', len(archive.namelist()), 'files')
@@ -51,7 +52,7 @@ def check_manual(game, images, sounds):
         assert archive.namelist() == expected
         assert archive.comment == Path('LICENSE').read_bytes()
         manifest = json.loads(archive.read('manifest.json'))
-        assert manifest['apiVersion'] == 2 and manifest['inputs']['player']['display'] == 'manual'
+        assert manifest['apiVersion'] == 3 and manifest['inputs']['player']['display'] == 'manual'
         assert manifest['author'] == 'AllegroMoltoV'
         for name in expected:
             assert archive.read(name) == (sample / name).read_bytes()
