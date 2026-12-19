@@ -3,6 +3,7 @@
 #include "client.hpp"
 #include <cstdio>
 #include <future>
+#include <thread>
 #include <fstream>
 #include <filesystem>
 using namespace act;
@@ -68,6 +69,27 @@ int wmain(int argc, wchar_t **argv)
 {
 	// Report loader failures to the test runner without opening a Windows error dialog.
 	SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+	if (argc == 2 && !wcscmp(argv[1], L"--hold-profile")) {
+		Handle mutex;
+		if (openProfileMutex(mutex) || WaitForSingleObject(mutex.h, profileWaitMs) != WAIT_OBJECT_0)
+			return 24;
+		puts("locked");
+		fflush(stdout);
+		getchar(); // The parent closes the pipe after testing the contending process.
+		return ReleaseMutex(mutex.h) ? 0 : 25;
+	}
+	if (argc == 4 && !wcscmp(argv[3], L"--abandon-profile")) {
+		// Keep the handle alive after the owning thread exits without releasing it.
+		Handle mutex;
+		if (openProfileMutex(mutex))
+			return 26;
+		DWORD wait = WAIT_FAILED;
+		std::thread owner([&] { wait = WaitForSingleObject(mutex.h, profileWaitMs); });
+		owner.join();
+		if (wait != WAIT_OBJECT_0)
+			return 27;
+		return playPackage(argv[1], argv[2], 1);
+	}
 	if (argc == 3 || argc == 4)
 		return playPackage(argv[1], argv[2], argc == 4 ? _wtoi(argv[3]) : 0);
 	if (argc != 2)
