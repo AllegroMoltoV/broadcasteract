@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <util/platform.h>
+#include <ostream>
 namespace act
 {
 template <typename Check, typename Graphics, typename Click, typename Wait>
 void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::string &file, Check check,
-	      Graphics graphics, Click click, Wait wait)
+	      Graphics graphics, Click click, Wait wait, std::ostream &trace)
 {
 	AudioWindow window;
 	window.channels = 1;
@@ -87,18 +88,36 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	// Compare exactly the same PCM blocks on the OBS mix with and without a listener.
 	obs_set_output_source(2, one);
 	obs_source_set_audio_mixers(one, 1);
-	auto output = [&] {
+	auto output = [&](const char *phase) {
+		struct Event {
+			uint64_t timestamp, observed;
+			unsigned frames, nonzero;
+			float peak;
+		};
+		// The nominal 0.7 s window contains about 33 mixer callbacks at 48 kHz.
+		// Bound diagnostic storage only; always count every received sample.
+		static constexpr unsigned capacity = 128;
+		Event sent[16]{};
 		struct Result {
 			unsigned count = 0;
 			float peak = 0;
+			unsigned callbacks = 0;
+			Event events[capacity]{};
 		} result;
 		auto read = +[](void *ptr, size_t, audio_data *d) {
+			const auto now = os_gettime_ns();
 			auto &r = *static_cast<Result *>(ptr);
+			const auto before = r.count;
+			float peak = 0;
 			const auto x = reinterpret_cast<float *>(d->data[0]);
 			for (unsigned i = 0; i < d->frames; i++) {
 				r.count += std::abs(x[i]) > 0.0001f;
-				r.peak = std::max(r.peak, std::abs(x[i]));
+				peak = std::max(peak, std::abs(x[i]));
 			}
+			r.peak = std::max(r.peak, peak);
+			if (r.callbacks < capacity)
+				r.events[r.callbacks] = {d->timestamp, now, d->frames, r.count - before, peak};
+			++r.callbacks;
 		};
 		obs_add_raw_audio_callback(0, nullptr, read, &result);
 		float block[1024]{};
@@ -112,15 +131,26 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		for (int i = 0; i < 16; i++) {
 			std::fill_n(block, 1024, (i >= 4 && i < 8) ? 0.25f : 0.f);
 			data.timestamp = t + uint64_t(i) * 1024 * 1000000000 / 48000;
+			sent[i] = {data.timestamp, os_gettime_ns(), data.frames, block[0] ? data.frames : 0u, block[0]};
 			obs_source_output_audio(one, &data);
 			Sleep(21);
 		}
 		Sleep(350);
 		obs_remove_raw_audio_callback(0, read, &result);
 		blog(LOG_INFO, "ACT existing mix samples=%u peak=%f", result.count, result.peak);
+		auto write = [&](const char *direction, unsigned i, const Event &e) {
+			trace << phase << " " << direction << " " << i << " " << e.timestamp << " " << e.observed
+			      << " " << e.frames << " " << e.nonzero << " " << e.peak << "\n";
+		};
+		for (unsigned i = 0; i < 16; ++i)
+			write("send", i, sent[i]);
+		for (unsigned i = 0; i < std::min(result.callbacks, capacity); ++i)
+			write("receive", i, result.events[i]);
+		trace << phase << " total " << result.count << " " << result.peak << " truncated "
+		      << (result.callbacks > capacity) << std::endl;
 		return result;
 	};
-	auto baseline = output();
+	auto baseline = output("baseline");
 	assign(one);
 	auto props = obs_source_properties(source);
 	auto list = obs_properties_get(props, "audioInput");
@@ -164,7 +194,7 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		receive(1, false);
 		expect("silent", true, 0);
 	});
-	auto playing = output();
+	auto playing = output("playing");
 	check(baseline.count == 4096 && baseline.peak == 0.25f && playing.count == baseline.count &&
 		  playing.peak == baseline.peak,
 	      "existing mix unchanged");

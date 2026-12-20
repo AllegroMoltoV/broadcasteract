@@ -79,16 +79,78 @@ if ($Packages) {
 }
 $env:ACT_EXTENDED=if ($Extended) {'1'} else {$null}
 $env:ACT_IPC=if ($Worker -or $Extended) {'1'} else {$null}
+$trace = Join-Path $env:ACT_PROBE_DIR ("trace-" + [guid]::NewGuid() + ".txt")
+$env:ACT_PROBE_TRACE = $trace
+$kind = if ($Dodge) {'dodge'} elseif ($Packages) {'packages'} else {'probe'}
+$previousLogs = @(Get-ChildItem "$config/logs/*.txt" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+$started = [DateTime]::UtcNow
 $p=Start-Process -FilePath "$bin/obs64.exe" -WorkingDirectory $bin -WindowStyle Hidden -ArgumentList '--portable','--multi','--disable-updater','--disable-shutdown-check' -PassThru
 Write-Output "Test process $($p.Id) @ $Fps"
-# The probe counts video frames. At 15 fps the same frame sequence takes twice as long.
-$timeoutMs = 65000 * [Math]::Max(1.0, 30.0 / $Fps)
-if (!$p.WaitForExit([int]$timeoutMs)){
- [void]$p.CloseMainWindow()
- if (!$p.WaitForExit(5000)) { $p.Kill() }
- throw "Timeout on PID $($p.Id)"
+
+function Read-ProbeLog {
+    foreach ($file in Get-ChildItem "$config/logs/*.txt" -ErrorAction SilentlyContinue) {
+        if ($file.FullName -in $previousLogs) { continue }
+        $content = @(Get-Content -LiteralPath $file.FullName -Encoding utf8)
+        if ($content -cmatch ": ACT probe pid=$($p.Id)$") { return $content }
+    }
 }
-$log=(Get-ChildItem "$config/logs/*.txt" | Sort-Object LastWriteTime -Descending)[0]
-$lines=Get-Content -LiteralPath $log.FullName -Encoding utf8
-$lines -match 'ACT |Running as administrator|services\.json|Windows Version:|Loading up D3D11|rendering lag|D3D11 loaded|frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
-if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
+
+function Read-ProbeProgress {
+    if (!(Test-Path -LiteralPath $trace)) { return 'missing' }
+    $events = @(Get-Content -LiteralPath $trace -Encoding utf8)
+    if ($events[0] -cne "start $($p.Id)") { return 'missing' }
+    # Publish only numeric measurements and known state names, never arbitrary log text.
+    $scenario = '(still|still40|still60|move|thin|alpha|lost)'
+    $level = '[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?'
+    $events -cmatch "^(start [0-9]+|(begin|end) $scenario|progress $scenario [0-9]+|cleanup|complete|close [01]|(baseline|playing) ((send|receive)( [0-9]+){5} $level|total [0-9]+ $level truncated [01]))$"
+}
+
+$deadline = $null
+$closeRequested = $false
+$killed = $false
+$lines = @()
+try {
+    # The probe counts video frames. At 15 fps the same frame sequence takes twice as long.
+    $timeoutMs = 65000 * [Math]::Max(1.0, 30.0 / $Fps)
+    if (!$p.WaitForExit([int]$timeoutMs)) {
+        # The probe may still advance during the five-second shutdown grace period.
+        try { $deadline = @(Read-ProbeProgress) } catch { $deadline = @('missing') }
+        try { $closeRequested = $p.CloseMainWindow() } catch { Write-Warning 'Close request failed' }
+        if (!$p.WaitForExit(5000)) {
+            try { $p.Kill(); $killed = $true } catch { Write-Warning 'Process termination failed' }
+        }
+        throw "Timeout on PID $($p.Id)"
+    }
+    $lines = @(Read-ProbeLog)
+    $lines -match 'ACT |Running as administrator|services\.json|Windows Version:|Loading up D3D11|rendering lag|D3D11 loaded|frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
+    if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
+} catch {
+    $failure = $_
+    try {
+        if (!$lines) {
+            try { $lines = Read-ProbeLog } catch { $lines = @() }
+        }
+        $report = @(
+            "test $kind fps $Fps pid $($p.Id) started $($started.ToString('o'))"
+            if ($null -ne $deadline) {
+                'deadline'
+                $deadline
+                "parent close $closeRequested killed $killed"
+            }
+            if ($p.HasExited) { "exit $($p.ExitCode)" } else { 'exit pending' }
+            'final'
+            try { Read-ProbeProgress } catch { 'missing' }
+            if ($lines) {
+                'obs'
+                $lines -cmatch '^[0-9:.]+: ACT (complete|probe pid [0-9]+|(PASS|FAIL) (existing mix unchanged|still|still40|still60|move|thin|alpha|lost)|existing mix samples=[0-9]+ peak=[0-9.]+)$'
+            } else { 'obs missing' }
+        )
+        $report | Set-Content -LiteralPath "$Output/diagnostics.txt" -Encoding utf8NoBOM
+        if ($env:ACT_CI_DIAGNOSTICS) {
+            $report | Set-Content -LiteralPath $env:ACT_CI_DIAGNOSTICS -Encoding utf8NoBOM
+        }
+    } catch { Write-Warning 'Probe diagnostics unavailable' }
+    throw $failure
+} finally {
+    Remove-Item Env:ACT_PROBE_TRACE -ErrorAction SilentlyContinue
+}

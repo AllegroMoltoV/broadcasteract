@@ -257,6 +257,14 @@ void measure(const char *name)
 #include "dodge.hpp"
 void run()
 {
+	// Keep a per-run trace independent of OBS log buffering and shutdown.
+	wchar_t path[MAX_PATH]{};
+	auto length = GetEnvironmentVariableW(L"ACT_PROBE_TRACE", path, MAX_PATH);
+	std::ofstream trace;
+	if (length && length < MAX_PATH)
+		trace.open(std::filesystem::path(path));
+	blog(LOG_INFO, "ACT probe pid=%lu", GetCurrentProcessId());
+	trace << "start " << GetCurrentProcessId() << std::endl;
 	HWND hwnd = nullptr;
 	obs_queue_task(
 		OBS_TASK_UI, [](void *p) { *static_cast<HWND *>(p) = (HWND)obs_frontend_get_main_window_handle(); },
@@ -276,7 +284,7 @@ void run()
 	auto item = obs_scene_add(scene, source);
 	graphics([&] { game = static_cast<Game *>(obs_obj_get_data(source)); });
 	if (dodge) {
-		dodgeTests(source, input);
+		dodgeTests(source, input, trace);
 	} else if (packages) {
 		{
 			constexpr unsigned stride = cols * 4 + 12;
@@ -391,7 +399,7 @@ void run()
 			fixture->moving = false;
 			fixture->x = 208;
 		});
-		testApi3(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus);
+		testApi3(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus, trace);
 		graphics([&] { fixture->moving = true; });
 		play("zip1048575.zip", false, 0, 1, 1280);
 		play("edge.zip", false, 0, 2, 8192);
@@ -783,6 +791,7 @@ void run()
 				blog(LOG_ERROR, "ACT FAIL AppContainer %lu", ch.failure ? ch.failure : GetLastError());
 		}
 	}
+	trace << "cleanup" << std::endl;
 	graphics([&] {
 		if (input)
 			setInput(input, false);
@@ -795,7 +804,9 @@ void run()
 	obs_source_release(source);
 	obs_source_release(input);
 	blog(LOG_INFO, "ACT complete");
-	PostMessageW(hwnd, WM_CLOSE, 0, 0);
+	trace << "complete" << std::endl;
+	const bool posted = PostMessageW(hwnd, WM_CLOSE, 0, 0) != 0;
+	trace << "close " << posted << std::endl;
 }
 } // namespace
 void installProbe()
