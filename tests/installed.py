@@ -241,7 +241,7 @@ def play_spin(screenshots, work):
     # Compare opaque sprite interiors so changing backgrounds don't affect the result.
     templates = {}
     for name, x, y, w, h in (("quiet", 640, 443, 560, 90), ("voice", 640, 443, 560, 90),
-                              ("rolling", 640, 652, 270, 53), ("over", 640, 306, 640, 156),
+                              ("over", 640, 306, 640, 156),
                               ("dodge", 640, 125, 252, 52), ("ready", 640, 652, 270, 53)):
         with Image.open(ROOT / "samples/spin-it/images" / f"{name}.png") as src:
             img = src.convert("RGBA").resize((w, h))
@@ -253,11 +253,18 @@ def play_spin(screenshots, work):
         diff = ImageChops.difference(frame.crop(box), sprite)
         return sum(ImageStat.Stat(diff, mask).mean) / 3 < 16
 
-    def gold(y):
-        return [x for x in range(440, 840) if frame.getpixel((x, y))[0] > 220
-                and frame.getpixel((x, y))[1] > 180 and frame.getpixel((x, y))[2] < 130]
+    def yellow(x, y):
+        r, g, b = frame.getpixel((x, y))
+        return r > 220 and g > 180 and b < 130
 
-    phase = "direct"
+    def approaching():
+        # The first monster is centered. Sample the four arcs of the shrinking
+        # warning ring along its diagonals, across the full range of diameters.
+        return any(all(yellow(640 + dx * d, 360 + dy * d)
+                       for dx in (-1, 1) for dy in (-1, 1))
+                   for d in range(36, 98))
+
+    run, phase = 1, "quiet"
     for frame, path in screenshots:
         cam = frame.crop((912, 505, 1248, 694))
         blue = ImageChops.subtract(cam.getchannel("B"), cam.getchannel("R"))
@@ -266,37 +273,51 @@ def play_spin(screenshots, work):
             continue
         score = score_mask(frame, (102, 26, 240, 80))
         before = phase
-        if phase == "direct" and visible("quiet") and has_ink(score):
-            assert all(abs(a-b) <= 3 for a, b in zip(bounds, (141, 32, 195, 109))), bounds
-            zero = score
+        if phase == "quiet" and visible("quiet") and has_ink(score):
+            expected = (141, 32, 195, 109) if run == 1 else (169, 47, 209, 105)
+            if any(abs(a-b) > 3 for a, b in zip(bounds, expected)):
+                raise RuntimeError(f"Unexpected camera placement: {bounds}, expected {expected}")
+            if run == 1:
+                zero = score
+            else:
+                if not (work / "natural").exists():
+                    raise RuntimeError("Restart without natural stop")
+                if has_ink(ImageChops.difference(zero, score)):
+                    raise RuntimeError("Score not reset on restart")
+                origin = bounds
             phase = "voice"
         elif phase == "voice" and visible("voice"):
-            phase = "attack"
-        elif phase == "attack" and visible("rolling") and not visible("dodge"):
+            (work / f"voice{run}").touch()
+            phase = "launch"
+        elif phase == "launch" and not visible("voice") and visible("ready"):
+            (work / f"fly{run}").touch()
+            phase = "enemy" if run == 1 else "wall"
+        elif phase == "enemy" and approaching():
+            (work / f"attack{run}").touch()
             phase = "score"
         elif phase == "score" and changed_score(zero, score):
-            phase = "wall"
-        elif phase == "wall" and visible("dodge") and visible("rolling"):
+            (work / f"hit{run}").touch()
             phase = "collision"
         elif phase == "collision" and visible("over"):
-            phase = "restart"
-        elif phase == "restart" and visible("quiet"):
-            assert all(abs(a-b) <= 3 for a, b in zip(bounds, (169, 47, 209, 105))), bounds
-            phase = "left"
-        elif phase in ("left", "right") and visible("dodge"):
-            pointer, stripe = gold(591), gold(578)
-            if pointer and stripe:
-                if phase == "left" and max(pointer) < min(stripe):
-                    phase = "between walls"
-                elif phase == "right" and min(pointer) > max(stripe):
-                    phase = "clearance"
-        elif phase in ("between walls", "clearance") and not visible("dodge") and visible("ready"):
-            phase = "right" if phase == "between walls" else "passed"
+            run, phase = 3, "quiet"
+        elif phase in ("wall", "evasion") and visible("dodge"):
+            pointer = [x for x in range(440, 840) if yellow(x, 591)]
+            stripe = [x for x in range(440, 840) if yellow(x, 578)]
+            if not pointer or not stripe:
+                continue
+            if phase == "wall" and min(pointer) > max(stripe):
+                (work / "steer").touch()
+                phase = "evasion"
+            elif phase == "evasion" and bounds[2] < origin[0] and max(pointer) < min(stripe):
+                phase = "passage"
+        elif phase == "passage" and not visible("dodge") and visible("ready"):
+            (work / "stop").touch()
+            phase = "passed"
         if phase != before:
             print("ACT installed Spin", before, path.name)
-        if phase == "passed" and visible("over"):
-            raise RuntimeError("Unexpected collision after evasion")
-    if phase != "passed":
+        elif visible("over") and phase != "quiet":
+            raise RuntimeError(f"Unexpected collision during {phase}")
+    if phase != "passed" or not (work / "manual").exists():
         raise RuntimeError(f"Missing Spin It! output: {phase}")
 
 

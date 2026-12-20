@@ -192,6 +192,9 @@ for(const direction of [-1,1]){
     assert.equal(wall.t,0);
     assert(s.x*direction>.9);
     assert.equal(s.phase,'fly');
+    const atImpact=s.frame;
+    step(1,0,.5+direction*.08);
+    assert(!ended && s.phase==='fly' && s.frame===atImpact+1, 'flight must continue after the wall');
     assert.equal(s.score,0);
 }
 for(const [width,height] of [[1280,720],[405,720],[720,720],[1280,360]]){

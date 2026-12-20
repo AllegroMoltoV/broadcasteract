@@ -35,6 +35,7 @@ local function step(game, props, state)
         print("ACT installed start " .. run)
     elseif run == 1 and started and state == "Stopped" then
         tone(false)
+        assert(io.open(script_path() .. "natural", "w")):close()
         local scene = o.obs_get_source_by_name("Motion")
         local settings = o.obs_data_create()
         o.obs_data_set_string(settings, "input", o.obs_source_get_uuid(scene))
@@ -43,28 +44,23 @@ local function step(game, props, state)
         o.obs_source_release(scene)
         run = 2
     elseif state == "Running" and (run == 1 or run == 3) then
+        -- Gate each input on the game output observed by the screenshot consumer.
         local now = o.os_gettime_ns() / 1e9
-        started = started or now
-        -- Seconds since the calibration pulse. Quiet first, then attack at
-        -- the opening formation and deliberately spin into the first wall.
-        local t = now - started - 2.4
-        tone((t >= 0 and t < 0.55) or (t >= 2.83 and t < 3.2)
-             or (run == 1 and t >= 5.85 and t < 6.3))
-        if run == 3 then
-            if t >= 13.9 then steer(220)
-            elseif t >= 10.8 then steer(-220)
-            elseif t >= 7.4 then steer(220)
-            elseif t >= 5 then steer(-220) end
+        started = true
+        tone((capture.flag("voice" .. run) and not capture.flag("fly" .. run))
+             or (capture.flag("attack" .. run) and not capture.flag("hit" .. run)))
+        if run == 3 and capture.flag("fly3") then
+            if capture.flag("steer") then steer(-220) else steer(220) end
         end
-        if now - lastShot >= 0.19 and capture.take() then
-            lastShot = now
-        end
-        if t >= 17 then
+        if run == 3 and capture.flag("stop") then
             o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
             run = 4
+        elseif now - lastShot >= 0.19 and capture.take() then
+            lastShot = now
         end
     elseif run >= 3 and state == "Stopped" then
         tone(false)
+        if run == 4 then assert(io.open(script_path() .. "manual", "w")):close() end
         assert(io.open(script_path() .. "stop", "w")):close()
         return true
     end
