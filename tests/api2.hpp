@@ -130,6 +130,9 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		auto t = os_gettime_ns();
 		for (int i = 0; i < 16; i++) {
 			std::fill_n(block, 1024, (i >= 4 && i < 8) ? 0.25f : 0.f);
+			// Temporary failure injection for the diagnostic artifact check.
+			if (phase[0] == 'p' && i == 6)
+				std::fill_n(block, 1024, 0.f);
 			data.timestamp = t + uint64_t(i) * 1024 * 1000000000 / 48000;
 			sent[i] = {data.timestamp, os_gettime_ns(), data.frames, block[0] ? data.frames : 0u, block[0]};
 			obs_source_output_audio(one, &data);
