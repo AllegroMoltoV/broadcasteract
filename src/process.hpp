@@ -5,7 +5,8 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <mutex>
+#include <aclapi.h>
+#include <sddl.h>
 #include <cstdint>
 namespace act {
 inline int64_t stamp()
@@ -14,11 +15,18 @@ inline int64_t stamp()
 	QueryPerformanceCounter(&v);
 	return v.QuadPart;
 }
+inline int64_t clockHz()
+{
+	static const int64_t hz = [] {
+		LARGE_INTEGER f;
+		QueryPerformanceFrequency(&f);
+		return f.QuadPart;
+	}();
+	return hz;
+}
 inline double ms(int64_t ticks)
 {
-	LARGE_INTEGER f;
-	QueryPerformanceFrequency(&f);
-	return ticks * 1000.0 / f.QuadPart;
+	return ticks * 1000.0 / clockHz();
 }
 struct Handle {
 	HANDLE h = nullptr;
@@ -28,6 +36,47 @@ struct Handle {
 			CloseHandle(h);
 	}
 };
+inline constexpr wchar_t profileName[] = L"Broadcasteract.MaskProbe";
+// Bound startup contention separately from the worker's 3 s response watchdog.
+inline constexpr DWORD profileWaitMs = 3000;
+
+inline DWORD openProfileMutex(Handle &mutex)
+{
+	Handle token;
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token.h))
+		return GetLastError();
+	alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]{};
+	DWORD size;
+	if (!GetTokenInformation(token.h, TokenUser, buffer, sizeof buffer, &size))
+		return GetLastError();
+	auto user = reinterpret_cast<TOKEN_USER *>(buffer)->User.Sid;
+	LPWSTR text = nullptr;
+	if (!ConvertSidToStringSidW(user, &text))
+		return GetLastError();
+	using Local = std::unique_ptr<void, decltype(&LocalFree)>;
+	Local freeText(text, LocalFree);
+	std::wstring name = std::wstring(L"Global\\") + profileName + L".Profile." + text;
+	std::wstring acl = std::wstring(L"O:") + text + L"D:P(A;;GA;;;" + text + L")";
+	SECURITY_ATTRIBUTES sec{sizeof(sec), nullptr, FALSE};
+	if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(acl.c_str(), SDDL_REVISION_1,
+								 &sec.lpSecurityDescriptor, nullptr))
+		return GetLastError();
+	Local freeDescriptor(sec.lpSecurityDescriptor, LocalFree);
+	mutex.h = CreateMutexExW(&sec, name.c_str(), 0, SYNCHRONIZE | MUTEX_MODIFY_STATE | READ_CONTROL);
+	if (!mutex.h)
+		return GetLastError();
+
+	// Windows ignores the supplied security descriptor when the name already exists.
+	PSID owner = nullptr;
+	PSECURITY_DESCRIPTOR actual = nullptr;
+	auto error = GetSecurityInfo(mutex.h, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr,
+				     nullptr, nullptr, &actual);
+	if (error != ERROR_SUCCESS)
+		return error;
+	Local freeActual(actual, LocalFree);
+	return owner && EqualSid(owner, user) ? ERROR_SUCCESS : ERROR_ACCESS_DENIED;
+}
+
 template<class Packet, bool testGate = false> struct Process {
 	Process() = default;
 	Process(const Process &) = delete;
@@ -85,15 +134,26 @@ template<class Packet, bool testGate = false> struct Process {
 		packet = static_cast<Packet *>(MapViewOfFile(map.h, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Packet)));
 		if (!packet)
 			return fail("map");
-		const wchar_t name[] = L"Broadcasteract.MaskProbe";
 		PSID sid = nullptr;
 		{
-			// Concurrent profile creation can race during OBS scene collection restore.
-			static std::mutex profileLock;
-			std::lock_guard guard(profileLock);
-			auto hr = CreateAppContainerProfile(name, name, name, nullptr, 0, &sid);
+			Handle mutex;
+			auto error = openProfileMutex(mutex);
+			if (error != ERROR_SUCCESS)
+				return fail("profile-lock", error);
+			auto wait = WaitForSingleObject(mutex.h, profileWaitMs);
+			if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
+				return fail("profile-lock", wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError());
+
+			// Even after abandonment, let Windows establish the profile before deriving its SID.
+			auto hr = CreateAppContainerProfile(profileName, profileName, profileName, nullptr, 0, &sid);
 			if (hr == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))
-				hr = DeriveAppContainerSidFromAppContainerName(name, &sid);
+				hr = DeriveAppContainerSidFromAppContainerName(profileName, &sid);
+			if (!ReleaseMutex(mutex.h)) {
+				auto code = GetLastError();
+				if (SUCCEEDED(hr))
+					FreeSid(sid);
+				return fail("profile-lock", code);
+			}
 			if (FAILED(hr))
 				return fail("appcontainer", hr);
 		}

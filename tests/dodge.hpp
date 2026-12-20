@@ -2,7 +2,7 @@
 // Included by the portable integration probe. Observe the public output of the unmodified ZIP.
 void dodgeTests(obs_source_t *source, obs_source_t *input)
 {
-	for (auto scenario : {"still", "move", "thin", "alpha", "lost"}) {
+	for (auto scenario : {"still", "still40", "still60", "move", "thin", "alpha", "lost"}) {
 		std::string name = scenario;
 		bool move = name == "move", thin = name == "thin", alpha = name == "alpha", lost = name == "lost";
 		unsigned start = 0, sounds = 0, peakOps = 0, before = 0, lastScore = 0;
@@ -10,6 +10,8 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 		float target = 0;
 		uint64_t epoch = 0;
 		graphics([&] {
+			game->delayAt = 21;
+			game->delayMs = name == "still40" ? 40 : name == "still60" ? 60 : 0;
 			fixture->moving = false;
 			fixture->x = 208;
 			fixture->span = thin ? 4 : 320;
@@ -19,7 +21,14 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 			epoch = game->sound.published.load();
 			game->observe = [&] {
 				auto n = game->completed;
-				auto &batch = game->overlay.batch;
+				if (game->delayMs && n == game->delayAt) {
+					const auto &f = *game->visible;
+					auto elapsed = stamp() - f.captured;
+					valid &= f.frame == game->submitted && ms(elapsed) >= game->delayMs;
+					blog(LOG_INFO, "ACT recovery %s frame=%llu age=%llu ready_ms=%.4f", scenario,
+					     f.frame, game->tick - f.frame, ms(elapsed));
+				}
+				auto &batch = game->client->result.batch;
 				peakOps = (std::max)(peakOps, batch.count);
 				if (alpha && n == 15)
 					fixture->opacity = 127.f / 255;

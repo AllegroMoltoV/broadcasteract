@@ -45,8 +45,7 @@ function centered(name, cx, cy, w, h = w) {
     draw.image(name + ".png", cx - w/2, cy - h/2, w, h);
 }
 
-function aim() {
-    if (elapsed % beat === 0 && elapsed <= 2 * beat) audio.play("ping.wav");
+function aim(elapsed) {
     const pulse = (1 - (elapsed % beat) / beat) ** 2;
     const radius = 110 + 200 * (1 - elapsed / impact) + 18 * pulse;
     if (elapsed >= impact - beat) {
@@ -72,6 +71,22 @@ function update(dt) {
         audio.play(hit ? "out.wav" : "clear.wav");
         elapsed = 0;
     }
+    viewPhase = phase;
+    viewTime = elapsed;
+    if (phase === "seek") return;
+    if (phase === "aim") {
+        if (elapsed % beat === 0 && elapsed <= 2 * beat) audio.play("ping.wav");
+        elapsed++;
+    } else if (++elapsed === (phase === "over" ? 75 : 30)) {
+        if (phase === "over") phase = "end";
+        else seek();
+    }
+}
+
+// The last CLEAR frame still belongs to the previous round.
+let viewPhase, viewTime;
+function render() {
+    const phase = viewPhase, elapsed = viewTime;
     draw.image("hud.png", 42, 38, 420, 108);
     draw.text(String(score).padStart(3, "0"), 319, 58, 46);
     if (phase === "seek") {
@@ -79,18 +94,13 @@ function update(dt) {
         return;
     }
     if (phase === "aim") {
-        aim();
-        elapsed++;
+        aim(elapsed);
         return;
     }
     const over = phase === "over";
     if (elapsed < 15) centered(over ? "burst" : "wave", x, y, 68 + elapsed*20);
     const w = 560 + Math.min(elapsed, 4)*20;
     centered(over ? "over" : "clear", 960, 865, w, w/4);
-    if (++elapsed === (over ? 75 : 30)) {
-        if (over) phase = "end";
-        else seek();
-    }
 }
 
 function stop() { player = null; }

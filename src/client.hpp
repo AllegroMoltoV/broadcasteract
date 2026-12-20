@@ -3,6 +3,7 @@
 #include "process.hpp"
 #include "session.hpp"
 #include <cstring>
+#include <string>
 #include <memory>
 #include <string_view>
 namespace act {
@@ -14,6 +15,12 @@ class Client : private Process<Message> {
 	static const char *rejection(Failure f)
 	{
 		switch (f) {
+		case Failure::Transform:
+			return "draw: balance save/restore and check finite transform limits";
+		case Failure::Physics:
+			return "physics: check body IDs, parameters and step limits";
+		case Failure::Audio:
+			return "audio: read the declared input during update";
 		case Failure::Zip: return "zip";
 		case Failure::Manifest: return "manifest";
 		case Failure::Png: return "png";
@@ -40,15 +47,80 @@ public:
 	Reply result{};
 	std::unique_ptr<Bank> bank;
 	using Process::start;
-	double elapsedMs() const { return ms(stamp() - sent); }
+	int64_t sentAt() const { return sent; }
+	int64_t pollStarted = 0;
+#ifdef ACT_TRACE
+	struct Timing {
+		uint64_t generation, update, frame;
+		struct Capture {
+			int64_t start, drawn, staged, next, mapping, mapped, ready;
+		} capture;
+		int64_t sent, received, begin, end, signal, signalled;
+		struct Check {
+			int64_t start, finish;
+			DWORD state;
+		};
+		// Bound storage even if the parent polls repeatedly without a reply.
+		static constexpr unsigned capacity = 4;
+		Check early[capacity], last;
+		unsigned polls;
+	};
+	Timing current{}, first{}, slowCapture{}, longest{}, latest{};
+	void collectTiming()
+	{
+		if (!current.frame)
+			return;
+		auto &mark = packet->trace;
+		auto read = [](int64_t &v) { return InterlockedCompareExchange64(&v, 0, 0); };
+		if (uint64_t(read(mark.frame)) == current.frame && uint64_t(read(mark.generation)) == current.generation &&
+		    uint64_t(read(mark.update)) == current.update) {
+			current.received = read(mark.received);
+			current.begin = read(mark.begin);
+			current.end = read(mark.end);
+			current.signal = read(mark.signal);
+			current.signalled = read(mark.signalled);
+		}
+		if (!first.frame)
+			first = current;
+		if (current.capture.start && current.sent - current.capture.start > slowCapture.sent - slowCapture.capture.start)
+			slowCapture = current;
+		if (current.polls && current.last.start - current.sent > longest.last.start - longest.sent)
+			longest = current;
+		latest = current;
+		current = {};
+	}
+#endif
 	bool busy() const { return pending != 0; }
-	uint64_t inflight() const { return pending; }
+#ifdef ACT_PROBE
+	unsigned delayMs = 0;
+#endif
 	bool running() const { return active; }
 
 	using Process::failure;
 	using Process::failureAt;
 	const char *failureReason = "not-submitted";
 	const char *detail = "none";
+	std::string evalSuffix() const
+	{
+		if (result.failure != Failure::Eval)
+			return {};
+		auto e = result.eval;
+		std::string s;
+		switch (e.kind) {
+		case ErrorKind::Syntax: s = " SyntaxError"; break;
+		case ErrorKind::Reference: s = " ReferenceError"; break;
+		case ErrorKind::Type: s = " TypeError"; break;
+		case ErrorKind::Range: s = " RangeError"; break;
+		case ErrorKind::Plain: s = " Error"; break;
+		default: return {};
+		}
+		if (e.line && e.line <= packageCapacity + 1) {
+			s += " main.js:" + std::to_string(e.line);
+			if (e.column && e.column <= packageCapacity + 1)
+				s += ":" + std::to_string(e.column);
+		}
+		return s;
+	}
 #ifdef ACT_PROBE
 	SIZE_T peakBytes() const
 	{
@@ -60,7 +132,7 @@ public:
 	using Process::process;
 #endif
 	bool submit(Action a, uint64_t generation, uint64_t frame, const Mask *mask = nullptr, Rect rect = {},
-		    std::string_view script = {})
+		    std::string_view script = {}, Levels levels = {})
 	{
 		if (failed || !packet || pending || !frame || !generation)
 			return false;
@@ -78,13 +150,28 @@ public:
 		if (a == Action::Update) {
 			if (!mask)
 				return false;
+#ifdef ACT_PROBE
+			packet->delayMs = delayMs;
+#endif
 			packet->alpha = *mask;
+			packet->levels = levels;
 			packet->rect = rect;
 		}
+#ifdef ACT_TRACE
+		collectTiming();
+#endif
 		packet->action = action = a;
 		packet->generation = run = generation;
 		packet->frame = pending = frame;
 		sent = stamp();
+#ifdef ACT_TRACE
+		if (a == Action::Update) {
+			current.generation = generation;
+			current.update = updates + 1;
+			current.frame = frame;
+			current.sent = sent;
+		}
+#endif
 		if (!SetEvent(request.h)) {
 			abortRun("signal");
 			return false;
@@ -97,9 +184,18 @@ public:
 			return Poll::Failed;
 		if (!pending)
 			return Poll::Idle;
-		if (ms(stamp() - sent) >= timeoutMs)
+		pollStarted = stamp();
+		if (ms(pollStarted - sent) >= timeoutMs)
 			return abortRun("timeout");
 		DWORD state = WaitForSingleObject(response.h, 0);
+#ifdef ACT_TRACE
+		if (current.frame) {
+			current.last = {pollStarted, stamp(), state};
+			if (current.polls < Timing::capacity)
+				current.early[current.polls] = current.last;
+			++current.polls;
+		}
+#endif
 		if (state == WAIT_TIMEOUT && !exited())
 			return Poll::Pending;
 		if (state != WAIT_OBJECT_0)
@@ -115,8 +211,9 @@ public:
 		}
 		if (copy.ok != 1 || copy.updates != updates + (action == Action::Update))
 			return abortRun("counter");
-		if (action == Action::Load && (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension ||
-					       !memchr(copy.id, 0, sizeof copy.id)))
+		if (action == Action::Load &&
+		    (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension || copy.manual > 1 ||
+		     !memchr(copy.audioId, 0, sizeof copy.audioId) || !memchr(copy.id, 0, sizeof copy.id)))
 			return abortRun("metadata");
 		if (action == Action::Load) {
 			bank.reset(new Bank);

@@ -3,12 +3,15 @@
 #include <obs-module.h>
 #include <obs.hpp>
 #include <graphics/vec2.h>
+#include <graphics/matrix4.h>
 #include <mutex>
+#include <algorithm>
 #include <atomic>
 #include "mask.hpp"
 #include "fixed-step.hpp"
 #include "client.hpp"
 #include "output.hpp"
+#include "audio-input.hpp"
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -20,12 +23,18 @@ namespace act {
 struct Frame {
 	gs_texrender_t *image = nullptr;
 	gs_stagesurf_t *stage = nullptr;
-	uint64_t frame = 0;
+	uint64_t frame = 0, run = 0;
+	int64_t captured = 0, budget = 0;
+	bool expired(int64_t now) const { return now - captured > budget; }
 	Rect rect{};
 	bool update = false;
 	Mask mask{};
+#ifdef ACT_TRACE
+	int64_t drawn = 0, staged = 0, mapping = 0, mapped = 0, extracted = 0;
+	int64_t interval = 0;
+#endif
 #ifdef ACT_PROBE
-	int64_t captured = 0, ready = 0;
+	int64_t ready = 0;
 	double mapMs = 0;
 #endif
 	void clear()
@@ -70,10 +79,21 @@ technique Draw {
 }
 )";
 
-static void draw(gs_texture_t *t, Rect r)
+static void draw(gs_texture_t *t, Rect r, const Transform *m = nullptr)
 {
 	auto fx = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 	gs_matrix_push();
+	if (m && (m->a != 1 || m->b || m->c || m->d != 1 || m->x || m->y)) {
+		matrix4 mat;
+		matrix4_identity(&mat);
+		mat.x.x = m->a;
+		mat.x.y = m->b;
+		mat.y.x = m->c;
+		mat.y.y = m->d;
+		mat.t.x = m->x;
+		mat.t.y = m->y;
+		gs_matrix_mul(&mat);
+	}
 	gs_matrix_translate3f(r.x, r.y, 0);
 	gs_matrix_scale3f(r.w, r.h, 1);
 	auto image = gs_effect_get_param_by_name(fx, "image");
@@ -130,16 +150,12 @@ struct Game {
 #ifdef ACT_PROBE
 		auto start = stamp();
 #endif
-		auto &batch = overlay.batch;
-		for (unsigned i = 0; i < batch.count; ++i) {
-			auto &o = batch.ops[i];
-			if (o.kind == Kind::Image)
-				draw(overlay.images[o.id], o.r);
-			if (o.kind == Kind::Text && o.text[0]) {
-				auto t = overlay.labels[i].texture;
-				draw(t,
-				     {o.r.x, o.r.y, float(gs_texture_get_width(t)), float(gs_texture_get_height(t))});
-			}
+		for (unsigned i = 0; i < overlay.count; ++i) {
+			const auto &item = overlay.draws[i];
+			if (item.texture)
+				draw(item.texture, item.rect, &item.transform);
+			else if (manual && visible)
+				draw(gs_texrender_get_texture(visible->image), item.rect, &item.transform);
 		}
 #ifdef ACT_PROBE
 		maxDraw = (std::max)(maxDraw, stamp() - start);
@@ -155,47 +171,63 @@ struct Game {
 	gs_effect_t *reducer = nullptr;
 	// Current capture, delayed read, worker response and last displayed frame.
 	Frame frames[4];
-	// Swap references, not textures or CPU masks. A single outstanding request
-	// leaves at least one reusable slot besides the previous and visible frames.
-	Frame *slots[4] = {&frames[0], &frames[1], &frames[2], &frames[3]};
-	Frame &frameFor(uint64_t number) const { return *slots[number % 4]; }
-	Frame &captureTarget()
+	Frame *visible = nullptr, *pending = nullptr, *previous = nullptr;
+	size_t cursor = 0;
+	Frame *captureTarget()
 	{
-		auto &slot = slots[tick % 4];
-		if (slot == visible) {
-			uint64_t pending = client ? client->inflight() : 0;
+		for (size_t i = 0; i < std::size(frames); ++i) {
+			auto *slot = &frames[cursor];
+			cursor = (cursor + 1) % std::size(frames);
+			if (slot == visible || slot == pending || slot == previous)
+				continue;
 #ifdef ACT_PROBE
-			if (channel)
-				pending = channel->pending;
+			if (channel && channel->pending && slot->frame == channel->pending)
+				continue;
 #endif
-			for (auto &candidate : slots) {
-				if (candidate == visible || candidate->frame == tick - 1 ||
-				    (pending && candidate->frame == pending))
-					continue;
-				std::swap(slot, candidate);
-				break;
-			}
+			return slot;
 		}
-		return *slot;
+		return nullptr;
 	}
-	Frame *visible = nullptr;
+	enum class Check { Pending, Received, Prepared };
+	bool validResponse(Check point, int64_t now)
+	{
+		if (!pending || pending->frame != submitted || pending->run != session) {
+			blog(LOG_WARNING, "Broadcasteract session=%llu video=identity frame=%llu slot=%llu",
+			     session, submitted, pending ? pending->frame : 0ULL);
+			return false;
+		}
+		// A submitted update may already have advanced the child. Keep its frame until commit.
+		if (pending->expired(now) && !late) {
+			late = true;
+			const char *phase = point == Check::Pending ? "pending" : point == Check::Received ? "received" : "prepared";
+			blog(LOG_DEBUG, "Broadcasteract session=%llu video=late frame=%llu phase=%s elapsed_ms=%.4f",
+			     session, submitted, phase, ms(now - pending->captured));
+		}
+		return true;
+	}
+	bool late = false;
 	std::atomic<unsigned> canvasW{width}, canvasH{height};
 	std::unique_ptr<Client> client;
 	enum class Stage { Idle, Loading, Starting, Playing, Stopping };
 	Stage stage = Stage::Idle;
-	std::string path, uuid;
+	std::string path, uuid, audioUuid;
+	std::unique_ptr<AudioInput> meter;
+	Levels measure() { return meter ? meter->take() : Levels{}; }
 	enum class Command { None, Start, Stop, Reload };
 	std::atomic<Command> command{Command::None};
 	std::mutex infoLock;
-	std::string inputId;
+	std::string inputId, audioId;
+	bool manual = false;
 	bool unsupported = false;
 	bool loadError = false, queuedRun = false;
 	void publish(unsigned value, bool error = false)
 	{
 		{
 			std::lock_guard guard(infoLock);
-			if (error)
+			if (error) {
 				inputId.clear();
+				audioId.clear();
+			}
 			unsupported = error && client && client->unsupported;
 			loadError = error;
 			status = value;
@@ -207,6 +239,9 @@ struct Game {
 	std::future<std::unique_ptr<Client>> loading;
 	std::atomic<unsigned> status{6};
 	unsigned completed = 0;
+#ifdef ACT_TRACE
+	SendTrace observation;
+#endif
 	uint64_t submitted = 0;
 	bool stopping = false;
 	static std::unique_ptr<Client> launch(std::string file, std::string bin, uint64_t gen)
@@ -225,12 +260,43 @@ struct Game {
 			}
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
 			static std::once_flag prepareFont;
-			std::call_once(prepareFont, [] {
+#ifdef ACT_TRACE
+			static const char *result = nullptr;
+			bool ran = false;
+			const auto start = stamp();
+#endif
+			Overlay::Preparation times;
+			std::call_once(prepareFont, [&] {
+#ifdef ACT_TRACE
+				ran = true;
+#endif
 				Op label{};
 				label.r.w = 24;
 				strcpy_s(label.text, "0");
-				Overlay::raster(label, false);
+#ifdef ACT_TRACE
+				char mode[16]{};
+				if (GetEnvironmentVariableA("ACT_TRACE_FONT", mode, sizeof mode) >= sizeof mode)
+					mode[0] = 0;
+				if (!strcmp(mode, "score")) {
+					times.trace.score = true;
+					label.r.w = 46;
+					strcpy_s(label.text, "000");
+				}
+				times.trace.pixels = label.r.w == 46 || !strcmp(mode, "pixels");
+				result = Overlay::raster(label, times);
+				times.trace.mark(TextTrace::Released);
+#else
+				Overlay::raster(label, times);
+#endif
 			});
+#ifdef ACT_TRACE
+			blog(LOG_INFO, "Broadcasteract session=%llu font=%s result=%s elapsed_ms=%.4f", gen,
+			     ran ? "warmup" : "reuse", result, ms(stamp() - start));
+			if (ran) {
+				times.trace.report(gen, times.trace.score ? "score" : times.trace.pixels ? "pixels" : "baseline");
+				TextTrace::calibrate();
+			}
+#endif
 			auto c = std::make_unique<Client>();
 			auto worker = std::filesystem::u8path(bin).parent_path() / L"broadcasteract-worker.exe";
 			if (!c->start(worker.wstring())) {
@@ -248,8 +314,47 @@ struct Game {
 			return {};
 		}
 	}
+#ifdef ACT_TRACE
+	void logTiming()
+	{
+		observation.report(session);
+		client->collectTiming();
+		Client::Timing *rows[] = {&client->first, &client->slowCapture, &client->longest, &client->latest};
+		for (auto it = std::begin(rows); it != std::end(rows); ++it) {
+			auto *row = *it;
+			if (!row->frame || std::any_of(std::begin(rows), it, [row](auto *r) { return r->frame == row->frame; }))
+				continue;
+			const auto &c = row->capture;
+			if (c.start)
+				blog(LOG_INFO,
+				     "Broadcasteract capture session=%llu update=%llu frame=%llu captured=%lld drawn=%lld"
+				     " staged=%lld next=%lld mapping=%lld mapped=%lld ready=%lld",
+				     row->generation, row->update, row->frame, c.start, c.drawn, c.staged, c.next,
+				     c.mapping, c.mapped, c.ready);
+			blog(LOG_INFO,
+			     "Broadcasteract trace session=%llu update=%llu frame=%llu hz=%lld sent=%lld received=%lld"
+			     " begin=%lld end=%lld signal=%lld signalled=%lld polls=%u",
+			     row->generation, row->update, row->frame, clockHz(), row->sent, row->received, row->begin,
+			     row->end, row->signal, row->signalled, row->polls);
+			auto check = [&](unsigned n, const Client::Timing::Check &p) {
+				blog(LOG_INFO,
+				     "Broadcasteract check session=%llu update=%llu frame=%llu poll=%u start=%lld finish=%lld state=%lu",
+				     row->generation, row->update, row->frame, n, p.start, p.finish, p.state);
+			};
+			for (unsigned i = 0; i < (std::min)(row->polls, Client::Timing::capacity); ++i)
+				check(i + 1, row->early[i]);
+			if (row->polls > Client::Timing::capacity)
+				check(row->polls, row->last);
+		}
+	}
+#endif
 	void endRun(unsigned reason)
 	{
+#ifdef ACT_TRACE
+		if (client)
+			logTiming();
+#endif
+		meter.reset();
 		bool loadFailed = stage == Stage::Loading && reason == 3;
 		sound.stop();
 		overlay.clear();
@@ -284,11 +389,12 @@ struct Game {
 			return;
 #endif
 		auto p = client->poll(3000);
+		const auto checked = pending ? stamp() : 0;
 		if (p == Poll::Failed) {
 			const char *operation = stage == Stage::Loading ? "load" : stage == Stage::Starting ? "start" :
 						stage == Stage::Stopping ? "stop" : "update";
-			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s",
-			     session, operation, client->failureReason, client->detail);
+			blog(LOG_WARNING, "Broadcasteract session=%llu operation=%s failed=%s detail=%s%s",
+			     session, operation, client->failureReason, client->detail, client->evalSuffix().c_str());
 			if (client->result.failure == Failure::Png) {
 				const auto &error = client->result.imageError;
 				blog(LOG_WARNING, "Broadcasteract session=%llu wic=%s hr=0x%08x", session, error.name(),
@@ -298,11 +404,8 @@ struct Game {
 			return;
 		}
 		if (p == Poll::Pending) {
-			if (stage == Stage::Playing && input && tick - submitted >= 4) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu pending frame=%llu age=%llu elapsed_ms=%.3f",
-				     session, submitted, tick - submitted, client->elapsedMs());
+			if (stage == Stage::Playing && input && !stopping && !validResponse(Check::Pending, checked))
 				endRun(3);
-			}
 			return;
 		}
 		if (stage == Stage::Stopping) {
@@ -314,6 +417,8 @@ struct Game {
 			{
 				std::lock_guard guard(infoLock);
 				inputId = r.id;
+				audioId = r.audioId;
+				manual = r.manual != 0;
 			}
 			canvasW = r.w;
 			canvasH = r.h;
@@ -326,6 +431,10 @@ struct Game {
 			if (!wantsRun) {
 				endRun(1);
 				return;
+			}
+			if (r.audioId[0]) {
+				meter = std::make_unique<AudioInput>();
+				meter->attach(owner, audioUuid);
 			}
 			if (!client->submit(Action::Run, session, 2)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu send-run=%s", session, client->failureReason);
@@ -341,43 +450,67 @@ struct Game {
 			blog(LOG_INFO, "Broadcasteract running %ux%u input=%d", canvasW.load(), canvasH.load(),
 			     int(input != nullptr));
 		} else if (p == Poll::Applied && !stopping) {
-			if (input) {
-				auto &frame = frameFor(submitted);
-				if (frame.frame != submitted || tick - submitted >= 4) {
-					blog(LOG_WARNING, "Broadcasteract session=%llu expired frame=%llu slot=%llu age=%llu elapsed_ms=%.3f",
-					     session, submitted, frame.frame, tick - submitted, client->elapsedMs());
-					endRun(3);
-					return;
-				}
-				visible = &frame;
+			if (input && !validResponse(Check::Received, checked)) {
+				endRun(3);
+				return;
 			}
 			auto &batch = client->result.batch;
+			Overlay::Preparation times;
+#ifdef ACT_TRACE
+			const auto start = pending ? checked : stamp();
+#endif
 			obs_enter_graphics();
 #ifdef ACT_PROBE
-			auto beginPrepare = stamp();
+			const auto entered = stamp();
 			maxJs = (std::max)(maxJs, client->result.jsTicks);
 #endif
-			bool ok = overlay.prepare(batch, *client->bank);
+			bool ok = overlay.prepare(batch, *client->bank, times);
 #ifdef ACT_PROBE
-			maxPrepare = (std::max)(maxPrepare, stamp() - beginPrepare);
+			const auto prepared = stamp();
 #endif
 			obs_leave_graphics();
+			const auto finished = stamp();
+			auto now = finished;
+#ifdef ACT_PROBE
+			maxPrepare = (std::max)(maxPrepare, prepared - entered);
+			if (input && commitClock)
+				now = commitClock(*pending);
+#endif
+			const bool valid = !input || validResponse(Check::Prepared, now);
+#ifdef ACT_TRACE
+			observation.hits += times.hits;
+			observation.generated += times.textCount;
+			if ((!completed || !valid || !ok) && times.textCount == 1)
+				times.trace.report(session, "game");
+			if (!completed || !ok || !valid) {
+				blog(ok && valid ? LOG_INFO : LOG_WARNING,
+				     "Broadcasteract session=%llu prepare_update=%u total_ms=%.4f enter_ms=%.4f"
+				     " images=%u image_ms=%.4f labels=%u text_ms=%.4f upload_ms=%.4f other_ms=%.4f leave_ms=%.4f",
+				     session, completed + 1, ms(finished - start), ms(entered - start), times.imageCount,
+				     ms(times.images), times.textCount, ms(times.text - times.upload), ms(times.upload),
+				     ms(prepared - entered - times.images - times.text), ms(finished - prepared));
+			}
+#endif
+			if (!valid) {
+				endRun(3);
+				return;
+			}
 			if (!ok || !sound.play(batch, *client->bank)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu output=%s frame=%llu", session,
 				     ok ? "audio" : "overlay", submitted);
 				endRun(3);
 				return;
 			}
+			visible = pending;
+			pending = nullptr;
 			++completed;
+#ifdef ACT_TRACE
+			if (visible)
+				observation.commit(finished - visible->captured);
+#endif
 #ifdef ACT_PROBE
 			if (observe)
 				observe();
-			else if (holdUntil && input) {
-				++ages[tick - submitted];
-				aligned &= visible && visible->frame == submitted && submitted > previousFrame &&
-					   overlay.batch.count && overlay.batch.ops[0].r.x == float(completed);
-				previousFrame = submitted;
-			}
 #endif
 		}
 		if (stopping || client->result.ended) {
@@ -394,7 +527,7 @@ struct Game {
 				return;
 			if (cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den)) {
 				static const Mask empty{};
-				if (!client->submit(Action::Update, session, tick + 3, &empty))
+				if (!client->submit(Action::Update, session, tick + 3, &empty, {}, {}, measure()))
 					endRun(3);
 			}
 		}
@@ -405,9 +538,8 @@ struct Game {
 #ifdef ACT_PROBE
 	Channel *channel = nullptr;
 	std::function<void()> observe;
-	unsigned holdUntil = 0, ages[4]{};
-	bool aligned = true;
-	uint64_t previousFrame = 0;
+	std::function<int64_t(const Frame &)> commitClock;
+	unsigned holdUntil = 0, delayMs = 0, delayAt = 1, delayCount = 1;
 	unsigned captures = 0, repeats = 0, invalid = 0;
 	void (*present)(const Frame &, double, double) = nullptr;
 #endif
@@ -417,7 +549,7 @@ struct Game {
 		++generation;
 		cadence = {};
 		video = {};
-		visible = nullptr;
+		visible = pending = previous = nullptr;
 		for (auto &f : frames)
 			f.frame = 0;
 	}
@@ -479,6 +611,7 @@ struct Game {
 			run = obs_data_get_bool(settings, "running");
 #endif
 		auto selected = std::string(obs_data_get_string(settings, "input"));
+		auto soundId = std::string(obs_data_get_string(settings, "audioInput"));
 		if (!file.empty() || !path.empty()) {
 			if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
 				queuedRun = run;
@@ -489,9 +622,16 @@ struct Game {
 			}
 			queued.reset();
 			if (!run && stage == Stage::Playing && file == path && selected == uuid) {
+				if (meter && soundId != audioUuid) {
+					audioUuid = soundId;
+					meter->attach(owner, audioUuid);
+					return;
+				}
 				stopping = true;
 				return;
 			}
+			meter.reset();
+			audioUuid = soundId;
 			sound.stop();
 			overlay.clear();
 			client.reset();
@@ -503,12 +643,18 @@ struct Game {
 				reset();
 			if (file != path) {
 				std::lock_guard guard(infoLock);
-				inputId.clear();
+				{
+					inputId.clear();
+					audioId.clear();
+				}
 			}
 			path = file;
 			uuid = selected;
 			wantsRun = run;
 			completed = 0;
+#ifdef ACT_TRACE
+			observation = {};
+#endif
 			if (path.empty()) {
 				publish(6);
 				return;
@@ -584,9 +730,13 @@ struct Game {
 	bool capture(Frame &f, unsigned w, unsigned h, obs_source_t *source)
 	{
 		f.frame = 0;
-		if (!video.fps_num && !obs_get_video_info(&video))
-			return false;
-		f.update = cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den);
+		const bool configured = obs_get_video_info(&video) && video.fps_num && video.fps_den;
+		f.run = session;
+		f.budget = configured ? FixedStep::videoBudget(clockHz(), video.fps_num, video.fps_den) : 0;
+#ifdef ACT_TRACE
+		f.interval = f.budget ? clockHz() * video.fps_den / video.fps_num : 0;
+#endif
+		f.update = configured && cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den);
 #ifdef ACT_PROBE
 		if (channel && !channel->probe)
 			f.update = true;
@@ -595,11 +745,14 @@ struct Game {
 			f.stage = gs_stagesurface_create(cols, rows, GS_RGBA);
 		if (!f.stage || !begin(f.image, w, h))
 			return false;
-#ifdef ACT_PROBE
 		f.captured = stamp();
+#ifdef ACT_PROBE
 		++captures;
 #endif
 		obs_source_video_render(source);
+#ifdef ACT_TRACE
+		f.drawn = stamp();
+#endif
 #ifdef ACT_PROBE
 		if (channel) {
 			channel->capture(generation, tick, f.captured);
@@ -627,6 +780,9 @@ struct Game {
 		gs_blend_state_pop();
 		gs_texrender_end(reduced);
 		gs_stage_texture(f.stage, gs_texrender_get_texture(reduced));
+#ifdef ACT_TRACE
+		f.staged = stamp();
+#endif
 		f.rect = Rect::fit(w, h, canvasW.load(), canvasH.load());
 		f.frame = tick;
 		return true;
@@ -638,15 +794,22 @@ struct Game {
 #ifdef ACT_PROBE
 		auto start = stamp();
 #endif
+#ifdef ACT_TRACE
+		f.mapping = stamp();
+#endif
 		if (!gs_stagesurface_map(f.stage, &p, &stride))
 			return false;
+#ifdef ACT_TRACE
+		f.mapped = stamp();
+#endif
 #ifdef ACT_PROBE
 		f.mapMs = ms(stamp() - start);
 #endif
-		for (unsigned y = 0; y < rows; y++)
-			for (unsigned x = 0; x < cols; x++)
-				f.mask[y * cols + x] = p[y * stride + x * 4 + 3];
+		extractAlpha(f.mask, p, stride);
 		gs_stagesurface_unmap(f.stage);
+#ifdef ACT_TRACE
+		f.extracted = stamp();
+#endif
 #ifdef ACT_PROBE
 		f.ready = stamp();
 #endif
@@ -670,6 +833,8 @@ struct Game {
 			return;
 		auto w = obs_source_get_width(source), h = obs_source_get_height(source);
 		if (preview) {
+			if (manual || stage == Stage::Loading)
+				return;
 			if (w && h) {
 				auto r = Rect::fit(w, h, canvasW.load(), canvasH.load());
 				gs_matrix_push();
@@ -690,8 +855,10 @@ struct Game {
 		}
 		if (last != tick) {
 			last = tick;
-			auto &current = captureTarget();
-			if (!capture(current, w, h, source)) {
+			auto *current = captureTarget();
+			if (!current) {
+				blog(LOG_WARNING, "Broadcasteract session=%llu no free video slot", session);
+			} else if (!capture(*current, w, h, source)) {
 				if (client) {
 					blog(LOG_WARNING, "Broadcasteract session=%llu capture failed frame=%llu", session, tick);
 					endRun(3);
@@ -700,32 +867,34 @@ struct Game {
 				reset();
 				return;
 			}
-			auto &prev = frameFor(tick - 1);
+			auto *candidate = previous;
+			previous = current;
 #ifdef ACT_PROBE
 			if (channel) {
 				Packet reply{};
 				if (channel->read(reply, tick) && reply.replyGeneration == generation) {
-					auto &f = frameFor(reply.replyFrame);
+					auto *match = std::find_if(std::begin(frames), std::end(frames),
+								   [&](const Frame &f) { return f.frame == reply.replyFrame; });
 					if (channel->appliedRun != generation) {
 						channel->appliedRun = generation;
 						channel->applied = 0;
 					}
 					auto trace = channel->find(reply.replyFrame);
-					if (f.frame != reply.replyFrame) {
+					if (match == std::end(frames) || channel->expired(tick, reply.replyFrame)) {
 						if (trace)
 							trace->end = "expired";
 						channel->halted = true;
 					} else if (reply.counter == channel->applied + 1 &&
-						   (channel->probe ? reply.value == f.rect.at(f.mask, 258, 270)
-								   : f.mask == reply.result)) {
+						   (channel->probe ? reply.value == match->rect.at(match->mask, 258, 270)
+								   : match->mask == reply.result)) {
 						++channel->applied;
 						if (trace) {
 							trace->end = "shown";
 							trace->shown = stamp();
 						}
-						visible = &f;
+						visible = match;
 						if (present)
-							present(f, ms(reply.finished - channel->sent),
+							present(*match, ms(reply.finished - channel->sent),
 								ms(stamp() - channel->sent));
 					} else {
 						if (trace)
@@ -740,22 +909,36 @@ struct Game {
 				return;
 			}
 #endif
-			if (prev.frame && prev.frame == tick - 1 && prev.update && read(prev)) {
+			if (current && current->budget && candidate && candidate->frame == tick - 1 && candidate->update &&
+			    (!client || (!client->busy() && !candidate->expired(stamp()))) && read(*candidate)) {
+				auto &prev = *candidate;
 				if (client) {
-					if (!client->busy()) {
+					const auto beforeSend = stamp();
+					if (!prev.expired(beforeSend)) {
 						submitted = prev.frame;
+#ifdef ACT_PROBE
+						const auto index = completed + 1;
+						client->delayMs = index >= delayAt && index - delayAt < delayCount ? delayMs : 0;
+#endif
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
-								    prev.rect)) {
+								    prev.rect, {}, measure())) {
 							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
 							     session, submitted);
 							endRun(3);
 							return;
 						}
+#ifdef ACT_TRACE
+						observation.observe(beforeSend - prev.captured, client->sentAt() - prev.captured,
+								    prev.budget, prev.interval);
+						client->current.capture = {prev.captured, prev.drawn, prev.staged, current->captured,
+									   prev.mapping, prev.mapped, prev.extracted};
+#endif
+						pending = &prev;
+						late = false;
 					}
-				} else
-
+				}
 #ifdef ACT_PROBE
-					if (channel) {
+				else if (channel) {
 					if (auto row = channel->find(prev.frame)) {
 						row->ready = prev.ready;
 						row->map = prev.mapMs;
@@ -769,6 +952,7 @@ struct Game {
 						present(prev, 0, 0);
 				}
 #else
+				else
 					visible = &prev;
 #endif
 			}
@@ -780,12 +964,11 @@ struct Game {
 			if (auto row = channel->find(tick))
 				row->displayed = visible->frame;
 #endif
-		if (!visible && !path.empty() && last == tick && !obs_source_removed(source)) {
-			auto &fresh = frameFor(tick);
-			if (fresh.frame == tick && fresh.image)
-				draw(gs_texrender_get_texture(fresh.image), fresh.rect);
+		if (!manual && !visible && !path.empty() && last == tick && !obs_source_removed(source)) {
+			if (previous && previous->frame == tick && previous->image)
+				draw(gs_texrender_get_texture(previous->image), previous->rect);
 		}
-		if (visible && !obs_source_removed(source))
+		if (!manual && visible && !obs_source_removed(source))
 			draw(gs_texrender_get_texture(visible->image), visible->rect);
 		if (visible && !obs_source_removed(source))
 			drawOverlay();

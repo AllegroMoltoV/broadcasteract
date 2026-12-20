@@ -25,9 +25,28 @@ int main(int argc, char **argv)
 	act::Package pkg{};
 	uint64_t generation = 0, count = 0, last = 0;
 	while (WaitForSingleObject(handle(2), INFINITE) == WAIT_OBJECT_0) {
+#ifdef ACT_TRACE
+		auto now = [] {
+			LARGE_INTEGER t;
+			QueryPerformanceCounter(&t);
+			return t.QuadPart;
+		};
+		auto *mark = p->action == act::Action::Update ? &p->trace : nullptr;
+		if (mark) {
+			InterlockedExchange64(&mark->received, now());
+			InterlockedExchange64(&mark->begin, 0);
+			InterlockedExchange64(&mark->end, 0);
+			InterlockedExchange64(&mark->signal, 0);
+			InterlockedExchange64(&mark->signalled, 0);
+			InterlockedExchange64(&mark->generation, p->generation);
+			InterlockedExchange64(&mark->update, count + 1);
+			InterlockedExchange64(&mark->frame, p->frame);
+		}
+#endif
 		bool ok = false;
 		p->reply.batch.count = 0;
 		p->reply.failure = act::Failure::None;
+		p->reply.eval = {};
 		if (p->action == act::Action::Load && !generation && p->length < sizeof p->script) {
 			ok = pkg.load(p->script, p->length, p->bank);
 			if (!ok) {
@@ -38,11 +57,15 @@ int main(int argc, char **argv)
 				generation = p->generation;
 				p->reply.w = pkg.w;
 				p->reply.h = pkg.h;
+				p->reply.manual = pkg.manual;
+				memcpy(p->reply.audioId, pkg.audioId.c_str(), pkg.audioId.size() + 1);
 				memcpy(p->reply.id, pkg.id.c_str(), pkg.id.size() + 1);
 			}
 		} else if (p->action == act::Action::Run && !js && generation && generation == p->generation &&
 			   !pkg.code.empty()) {
 			js = std::make_unique<act::Runtime>();
+			js->manual = pkg.manual;
+			js->audioId = pkg.audioId;
 			js->names = &pkg.names;
 			js->batch = &p->reply.batch;
 			ok = js->start(pkg.code.c_str(), pkg.code.size(), pkg.id.c_str(), pkg.w, pkg.h);
@@ -56,11 +79,20 @@ int main(int argc, char **argv)
 		} else if (js && generation == p->generation && p->frame > last) {
 			if (p->action == act::Action::Update) {
 #ifdef ACT_PROBE
+				if (p->delayMs)
+					Sleep(p->delayMs);
 				js->sample = {};
 				LARGE_INTEGER start, end;
 				QueryPerformanceCounter(&start);
 #endif
+				js->levels = p->levels;
+#ifdef ACT_TRACE
+				InterlockedExchange64(&mark->begin, now());
+#endif
 				ok = js->step(p->alpha, p->rect);
+#ifdef ACT_TRACE
+				InterlockedExchange64(&mark->end, now());
+#endif
 #ifdef ACT_PROBE
 				QueryPerformanceCounter(&end);
 				p->reply.jsTicks = end.QuadPart - start.QuadPart;
@@ -74,9 +106,11 @@ int main(int argc, char **argv)
 			}
 		}
 		if (!ok && js) {
-			p->reply.failure = p->action == act::Action::Update ? act::Failure::Update
-					   : p->action == act::Action::Stop ? act::Failure::Stop
-									    : js->failure;
+			p->reply.eval = js->eval;
+			p->reply.failure = js->apiError != act::Failure::None ? js->apiError
+					   : p->action == act::Action::Update ? act::Failure::Update
+					   : p->action == act::Action::Stop   ? act::Failure::Stop
+									      : js->failure;
 		}
 		p->reply.replyGeneration = p->generation;
 		p->reply.replyFrame = last = p->frame;
@@ -84,8 +118,16 @@ int main(int argc, char **argv)
 		p->reply.ended = js && js->ended;
 		p->reply.unsupported = pkg.unsupported;
 		p->reply.ok = ok;
+#ifdef ACT_TRACE
+		if (mark)
+			InterlockedExchange64(&mark->signal, now());
+#endif
 		if (!SetEvent(handle(3)))
 			return 4;
+#ifdef ACT_TRACE
+		if (mark)
+			InterlockedExchange64(&mark->signalled, now());
+#endif
 		if (!ok)
 			return 5;
 	}

@@ -19,12 +19,13 @@ namespace act {
 struct Choices {
 	obs_property_t *list;
 	obs_source_t *owner;
+	bool audio = false;
 };
 static bool listInput(void *data, obs_source_t *s)
 {
 	auto choices = static_cast<Choices *>(data);
 	auto list = choices->list;
-	if (validInput(choices->owner, s))
+	if (choices->audio ? validAudio(choices->owner, s) : validInput(choices->owner, s))
 		obs_property_list_add_string(list, obs_source_get_name(s), obs_source_get_uuid(s));
 	return true;
 }
@@ -62,12 +63,15 @@ bool obs_module_load(void)
 	i.get_properties = [](void *data) {
 		auto p = obs_properties_create();
 		obs_properties_add_path(p, "package", TR("Package"), OBS_PATH_FILE, "ZIP (*.zip)", nullptr);
-		std::string id;
+		std::string id, audioId;
+		bool manual = false;
 		const char *state = "Stopped";
 		if (data) {
 			auto g = static_cast<Game *>(data);
 			std::lock_guard guard(g->infoLock);
 			id = g->inputId;
+			audioId = g->audioId;
+			manual = g->manual;
 			const char *labels[] = {"Stopped", "Ready",   "Playing", "RuntimeError",
 						"Missing", "Loading", "Choose"};
 			state = g->unsupported ? "Unsupported" : g->loadError ? "LoadError" : labels[g->status.load()];
@@ -82,7 +86,15 @@ bool obs_module_load(void)
 			Choices choices{list, static_cast<Game *>(data)->owner};
 			obs_enum_sources(listInput, &choices);
 			obs_enum_scenes(listInput, &choices);
-			obs_properties_add_text(p, "standby", TR("Standby"), OBS_TEXT_INFO);
+			obs_properties_add_text(p, "standby", manual ? TR("ManualStandby") : TR("Standby"), OBS_TEXT_INFO);
+		}
+		if (!audioId.empty()) {
+			auto name = std::string(TR("AudioInput")) + " " + audioId;
+			auto choices = obs_properties_add_list(p, "audioInput", name.c_str(), OBS_COMBO_TYPE_LIST,
+							       OBS_COMBO_FORMAT_STRING);
+			obs_property_list_add_string(choices, TR("Unassigned"), "");
+			Choices sources{choices, static_cast<Game *>(data)->owner, true};
+			obs_enum_sources(listInput, &sources);
 		}
 		obs_properties_add_button2(p, "start", TR("Start"), button<Game::Command::Start>, data);
 		obs_properties_add_button2(p, "stop", TR("Stop"), button<Game::Command::Stop>, data);

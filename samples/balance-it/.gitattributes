@@ -1,0 +1,4 @@
+main.js text eol=lf
+manifest.json text eol=lf
+images/*.png binary
+audio/*.wav binary

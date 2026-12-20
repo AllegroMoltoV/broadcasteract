@@ -2,9 +2,13 @@
 
 2026-12-16 確定。Broadcasteract のコードを GPL-2.0-or-later で提供する。libobs とリンクし、同じライセンスの姉妹製品を参照できる。ゲームZIPを本体から分離し、制作者が独立して更新できる構成にする。
 
-アイコンは [SVG 原画](../../assets/icon.svg) の山括弧と猫を使う。山括弧と配色が Broadcascript と共通し、中央のピクセル絵がゲームを表す。[倉庫くんの画像条件](https://soko-kun.a11v.dev/submit)に合わせ、掲載用に PNG を使う。
+アイコンは [SVG 原画](../../assets/icon.svg) の山括弧と猫を使う。山括弧と配色が Broadcascript と共通し、中央のピクセル絵がゲームを表す。[倉庫くんの画像条件](https://soko-kun.a11v.dev/submit)に合わせ、ロゴに `.soko-kun/logo.png` を使う。
 
-子プロセスに QuickJS-NG、miniz、Jansson を静的にリンクする。配布物に[第三者の著作権表示とライセンス](../../THIRD_PARTY_NOTICES.txt)を同梱する。依存先の版と SHA-256 を [CMakeLists.txt](../../CMakeLists.txt) で固定する。OBS が提供する libobs と Windows の標準機能である GDI+、WIC、Winmm、Userenv、OLE32 を別途同梱しない。
+倉庫くんの表示名をリポジトリ名の大文字・小文字に左右されないようにするため、`.soko-kun/config.json` の `name` に `Broadcasteract` を指定する。有料機能、有料サービス、同梱素材の商用利用制限がないことも明記する。
+
+READMEの3作品のGIFを本体ZIPに収録する。Dodge It! の[プレイ映像](../../assets/broadcasteract-01.gif)を原寸で配布し、倉庫くん用に同じ映像を `.soko-kun/image.gif` に縮小して保存する。掲載用の上限は 1.5 MB、縦横各 4,096 px。倉庫くんがリリースのタグから画像を取得するため、掲載用の画像を本体ZIPに重ねて収録しない。
+
+子プロセスに QuickJS-NG、miniz、Jansson、Box2D を静的にリンクする。配布物に[第三者の著作権表示とライセンス](../../THIRD_PARTY_NOTICES.txt)を同梱する。依存先の版と SHA-256 を [CMakeLists.txt](../../CMakeLists.txt) で固定する。OBS が提供する libobs と Windows の標準機能である GDI+、WIC、Winmm、Userenv、OLE32 を別途同梱しない。
 
 ## 対象環境と検証
 
@@ -14,18 +18,22 @@ MSVC では本体、子プロセス、試験用の実行ファイルに `/GS` �
 
 Actions の参照をコミットに固定し、Dependabot の更新提案を PR で確認する。OS の世代が自動で切り替わるのを避けるため、ビルドと動作試験には `windows-2022`、来歴証明とリリースの下書きには `ubuntu-24.04` を使う。各環境に含まれるツールの更新は継続する。
 
-## 初回リリース
+## リリース
 
-本体の版を `0.1.0`、タグを `v0.1.0` とする。ゲーム制作者が本体と別に更新できるよう、Dodge It! の版と API版を本体の版から独立させる。
+本体の版を `CMakeLists.txt` で指定し、タグ名に `v` と本体の版を使う。ゲーム制作者が本体と別に更新できるよう、各ゲームの版と API版を本体の版から独立させる。
 
 | 配布ファイル | 用途 | ライセンス本文 |
 | --- | --- | --- |
 | `broadcasteract-windows-x64.zip` | 展開して OBS Studio に導入する | `broadcasteract/LICENSE` |
 | `Dodge-It.zip` | 展開せず「ゲームZIP」で選ぶ | ZIP のアーカイブコメント |
+| `Balance-It.zip` | 展開せず「ゲームZIP」で選ぶ | ZIP のアーカイブコメント |
+| `Spin-It.zip` | 展開せず「ゲームZIP」で選ぶ | ZIP のアーカイブコメント |
+
+Balance It! と Spin It! のコード、生成画像、効果音、生成スクリプトをGPL-2.0-or-laterで提供する。フォントや描画環境による差を避けるため、生成済みのPNGとWAVを管理し、通常のビルドで再生成しない。生成スクリプトと開発用依存の指定をゲームZIPから除く。Balance It! ではArial Bold、Spin It! ではDejaVu Sans BoldとBold Obliqueで描いた語句を画像として使い、フォント本体を含めない。
 
 ゲームZIPの読み込み処理は、マニフェスト、スクリプト、指定形式の素材だけを受け付ける。ゲームのファイル構成を維持し、単体で配布するゲームZIPにも GPL 本文を含めるため、アーカイブコメントを使う。
 
-通常の CI ではリポジトリを読み取る権限だけで両ZIPを生成し、検査する。配布対象を事前に確認したコードに限定するため、リリース用のジョブでタグのコミットと `main` の先端を照合する。両ZIPの来歴証明を作り、同じファイルをリリースの下書きに添付する。公開前に下書きから取得したファイルの SHA-256 と来歴を照合する。[倉庫くんの掲載条件](https://soko-kun.a11v.dev/submit)に従い、公開後の差し替えを防ぐために GitHub の不変リリースを使う。公開操作を自動化しない。
+通常の CI ではリポジトリを読み取る権限だけで4つのZIPを生成し、検査する。配布対象を事前に確認したコードに限定するため、リリース用のジョブでタグのコミットと `main` の先端を照合する。4つのZIPの来歴証明を作り、同じファイルをリリースの下書きに添付する。公開前に下書きから取得したファイルの SHA-256 と来歴を照合する。[倉庫くんの掲載条件](https://soko-kun.a11v.dev/submit)に従い、公開後の差し替えを防ぐために GitHub の不変リリースを使う。公開操作を自動化しない。
 
 ## インストーラー版の検証環境
 

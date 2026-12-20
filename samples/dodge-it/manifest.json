@@ -1,7 +1,7 @@
 {
   "name": "Dodge It!",
   "version": "1.0.0",
-  "apiVersion": 1,
+  "apiVersion": 3,
   "author": "AllegroMoltoV",
   "width": 1920,
   "height": 1080,
