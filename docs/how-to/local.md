@@ -1,15 +1,15 @@
 # 自作のゲームZIPを専用OBSで試す
 
-API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.3.1 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
+API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.3.2 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
 
 ## 準備
 
-1. [v0.3.1 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.1) を取得する。[GitHub のリポジトリ](https://github.com/AllegroMoltoV/broadcasteract)でこの手順と同じタグまたはブランチを選び、`Code` → `Download ZIP` でソース一式を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
+1. [v0.3.2 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.2) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.3.2.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
 2. [OBS の Windows x64 用 ZIP](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) をモジュールも含めてすべて新しいフォルダーに展開し、直下に空の `portable_mode.txt` を置く。通常版の本体 ZIP をその中の `plugins` に展開し、`plugins/broadcasteract/broadcasteract.dll` を確認する。起動前の状態を原本として保存する。
 3. 試行ごとに原本を複製する。以下の例で使う複製先は `D:\Probe\silent` と `D:\Probe\sound`。既存の `config` や試験結果があるフォルダーを指定すると、起動前に処理を中止する。
 4. [ゲームZIP](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
 
-本体 ZIP に試験スクリプトは含まれない。v0.3.1 タグのソースで使えるのは各回2枚の撮影まで。連続撮影にはこの手順と同じ版の `tests` フォルダーを使う。仮想環境の準備後に `.venv\Scripts\python.exe tests/local.py --help` で `--wait-end` の記載を確認する。
+本体 ZIP に試験スクリプトは含まれない。連続撮影にはこの手順と同じ版の `tests` フォルダーを使う。仮想環境の準備後に `.venv\Scripts\python.exe tests/local.py --help` で `--wait-end` の記載を確認する。
 
 ## 実行例
 
