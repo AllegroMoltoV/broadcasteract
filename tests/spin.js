@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 let rms,available,center,ended,commands,depth,maxCommands=0,rotations=[],plays=[];
-let seed=17;
+let seed=17, stripeCenter;
 const math=Object.create(Math);
 math.random=()=>((seed=seed*16807%2147483647)/2147483647);
 const camera={
@@ -21,7 +21,11 @@ const ctx=vm.createContext({
     input:id=>id==='player'?camera:{levels:()=>({available,rms,peak:rms*2})},
     audio:{play(name){asset('audio/'+name); plays.push(name);}},
     draw:{
-        image(name,x,y,w,h){assert(w>0&&h>0&&Number.isFinite(x+y+w+h));asset('images/'+name);},
+        image(name,x,y,w,h){
+            assert(w>0&&h>0&&Number.isFinite(x+y+w+h));
+            if(name==='stripe.png') stripeCenter=x+w/2;
+            asset('images/'+name);
+        },
         text(){commands++;},video(id,x,y,w,h){
             assert.equal(depth,0);
             assert.equal(id,'player');
@@ -37,8 +41,10 @@ vm.runInContext(fs.readFileSync(join(root,'main.js'),'utf8')+'\nfunction state()
 function step(n,r=0,x=.5,ok=true){
     rms=r;center=x;available=ok;
     for(let i=0;i<n;i++){
+        stripeCenter=undefined;
         depth=commands=0;
         ctx.update(1/30);
+        if(!ended) ctx.render();
         assert.equal(depth,0);
         maxCommands=Math.max(maxCommands,commands);
         assert(commands<=64);
@@ -175,15 +181,24 @@ for(const direction of [-1,1]){
     s.wave=4;
     ctx.formation();
     const wall=s.objects[0];
-    step(wall.t-16);
+    // Sample the same approach at fixed game updates, independent of OBS capture timing.
+    step(wall.t-32);
+    const first=stripeCenter;
+    step(16);
+    assert(Number.isFinite(first) && Number.isFinite(stripeCenter));
+    assert.notEqual(first,stripeCenter);
+    assert.equal(Math.sign(stripeCenter-640),Math.sign(wall.x));
     step(16,0,.5+direction*.08);
     assert.equal(wall.t,0);
     assert(s.x*direction>.9);
     assert.equal(s.phase,'fly');
+    const atImpact=s.frame;
+    step(1,0,.5+direction*.08);
+    assert(!ended && s.phase==='fly' && s.frame===atImpact+1, 'flight must continue after the wall');
     assert.equal(s.score,0);
 }
 for(const [width,height] of [[1280,720],[405,720],[720,720],[1280,360]]){
     camera.bounds=()=>({x:0,y:0,width,height});
-    ctx.render(camera.bounds(),{available:true,rms:0});
+    step(1);
 }
 console.log('wall collision, spin failure, dodge, camera fit OK');

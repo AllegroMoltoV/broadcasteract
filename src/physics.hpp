@@ -3,6 +3,8 @@
 #include <box2d/box2d.h>
 #include <quickjs.h>
 #include "fixed-step.hpp"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -12,11 +14,9 @@ class Physics
 {
 	static constexpr float ppm = 100, dt = float(FixedStep::seconds);
 	static constexpr unsigned capacity = 64;
-	struct Slot {
-		b2BodyId body{};
-		uint32_t token = 0;
-	};
-	Slot slots[capacity]{};
+	// Box2D retains a pointer to each token for contact events.
+	std::array<uint32_t, capacity> tokens{};
+	b2BodyId bodies[capacity]{};
 	b2WorldId world{};
 	uint32_t serial = 0;
 	unsigned calls = 0, creates = 0;
@@ -27,15 +27,7 @@ class Physics
 		if (B2_IS_NON_NULL(world))
 			b2DestroyWorld(world);
 		world = {};
-		for (auto &slot : slots)
-			slot = {};
-	}
-	Slot *find(uint32_t token)
-	{
-		for (auto &slot : slots)
-			if (token && slot.token == token)
-				return &slot;
-		return nullptr;
+		tokens.fill(0);
 	}
 	static JSValue number(JSContext *c, double x) { return JS_NewFloat64(c, x); }
 	static JSValue error(JSContext *c, const char *message) { return JS_ThrowRangeError(c, "%s", message); }
@@ -81,8 +73,8 @@ public:
 				return error(c, "Check shape, position, velocity and material ranges");
 			if (++creates > capacity || serial == UINT32_MAX)
 				return error(c, "Body creation limit reached");
-			for (auto &slot : slots)
-				if (!slot.token) {
+			for (unsigned i = 0; i < capacity; ++i)
+				if (!tokens[i]) {
 					auto def = b2DefaultBodyDef();
 					def.type = type == 0   ? b2_staticBody
 						   : type == 1 ? b2_dynamicBody
@@ -90,8 +82,8 @@ public:
 					def.position = {float(v[2]) / ppm, float(v[3]) / ppm};
 					def.rotation = b2MakeRot(float(v[6]));
 					def.linearVelocity = {float(v[10]) / ppm, float(v[11]) / ppm};
-					def.userData = &slot;
-					slot.body = b2CreateBody(world, &def);
+					def.userData = &tokens[i];
+					auto body = bodies[i] = b2CreateBody(world, &def);
 					auto shape = b2DefaultShapeDef();
 					shape.material.friction = float(v[7]);
 					shape.material.restitution = float(v[8]);
@@ -99,13 +91,13 @@ public:
 					shape.enableContactEvents = true;
 					if (v[5] == 0) {
 						b2Circle circle{{0, 0}, float(v[4]) / (2 * ppm)};
-						b2CreateCircleShape(slot.body, &shape, &circle);
+						b2CreateCircleShape(body, &shape, &circle);
 					} else {
 						auto rect = b2MakeBox(float(v[4]) / (2 * ppm), float(v[5]) / (2 * ppm));
-						b2CreatePolygonShape(slot.body, &shape, &rect);
+						b2CreatePolygonShape(body, &shape, &rect);
 					}
-					slot.token = ++serial;
-					return JS_NewUint32(c, slot.token);
+					tokens[i] = ++serial;
+					return JS_NewUint32(c, tokens[i]);
 				}
 			return error(c, "Destroy unused bodies before exceeding 64");
 		}
@@ -114,16 +106,16 @@ public:
 				return error(c, "Call physics.step once in update");
 			stepped = true;
 			b2World_Step(world, dt, 4);
-			for (auto &slot : slots)
-				if (slot.token) {
-					auto p = b2Body_GetPosition(slot.body);
+			for (unsigned i = 0; i < capacity; ++i)
+				if (tokens[i]) {
+					auto p = b2Body_GetPosition(bodies[i]);
 					if (!(fabs(p.x) <= 1310.72f && fabs(p.y) <= 1310.72f))
 						return error(c, "Destroy bodies leaving the simulation area");
 				}
 			const auto events = b2World_GetContactEvents(world);
 			auto result = JS_NewObjectProto(c, JS_NULL);
 			auto token = [](b2ShapeId id) {
-				return static_cast<Slot *>(b2Body_GetUserData(b2Shape_GetBody(id)))->token;
+				return *static_cast<const uint32_t *>(b2Body_GetUserData(b2Shape_GetBody(id)));
 			};
 			for (int i = 0; i < events.beginCount; ++i) {
 				auto &e = events.beginEvents[i];
@@ -135,13 +127,13 @@ public:
 		}
 		if (v[1] < 1)
 			return error(c, "Invalid body ID");
-		auto slot = find(uint32_t(v[1]));
-		if (!slot || v[1] != slot->token)
+		auto slot = std::find(tokens.begin(), tokens.end(), uint32_t(v[1]));
+		if (slot == tokens.end() || v[1] != *slot)
 			return error(c, "Use a live body in the current world");
-		auto id = slot->body;
+		auto id = bodies[slot - tokens.begin()];
 		if (v[0] == 3 && n == 2) {
 			b2DestroyBody(id);
-			*slot = {};
+			*slot = 0;
 		} else if (v[0] == 4 && n == 2) {
 			auto pos = b2Body_GetPosition(id), vel = b2Body_GetLinearVelocity(id);
 			auto obj = JS_NewObjectProto(c, JS_NULL);

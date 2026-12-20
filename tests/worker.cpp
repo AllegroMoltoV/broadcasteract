@@ -10,6 +10,7 @@ namespace {
 constexpr char script[] = R"(
 let count;
 function start(){count=0;}
+function stop(){}
 function input(id){
  if(id!=="player")throw new Error("Unknown input");
  return {alphaAt};

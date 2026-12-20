@@ -25,7 +25,7 @@ Write game logic in JavaScript and choose an OBS video source or scene as the in
 With a transparent background, you can use the outline of an avatar or a person on a webcam for collision detection. This example displays `HIT` when opacity at the center of the input video reaches 50% or more.
 
 ```js
-let player;
+let player, hit;
 
 function start() {
   player = input("player");
@@ -36,7 +36,11 @@ function update(dt) {
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
 
-  if (player.alphaAt(x, y) >= 0.5) {
+  hit = player.alphaAt(x, y) >= 0.5;
+}
+
+function render() {
+  if (hit) {
     draw.text("HIT", 100, 100, 64);
   }
 }
@@ -84,23 +88,23 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 ### Play with your avatar
 
-Download the plugin ZIP and the game ZIP for the sample you want to play. The links below become available when v0.2.2 is published. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+Download the plugin ZIP and the game ZIP for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/broadcasteract-windows-x64.zip)
-- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Dodge-It.zip)
-- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Balance-It.zip)
-- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Spin-It.zip)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/broadcasteract-windows-x64.zip)
+- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Dodge-It.zip)
+- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Balance-It.zip)
+- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Spin-It.zip)
 
 <details>
 <summary>Verify the downloaded ZIP files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.2.2` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.3.2` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
 ```
 
 </details>
@@ -117,7 +121,7 @@ gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source
 
 ### Game development limits
 
-- Each game can declare one optional video input and, with API version 2, one optional audio input. Select a microphone or media source under `Audio input` in OBS. The game receives volume levels only.
+- Each game can declare one optional video input and one optional audio input. Select a microphone or media source under `Audio input` in OBS. The game receives volume levels only.
 - Game time advances by 1/30 second per game update. Normally, the game updates every frame at 30 fps and every other frame at 60 fps. Skipped updates are never replayed, so game time can fall behind real time under load.
 - Opacity is sampled on a 320 × 180 grid. Thin outlines and small holes may go undetected.
 
@@ -138,7 +142,9 @@ You may use the gameplay GIFs on this page commercially and redistribute them wi
 
 ### Release notes
 
-Planned for v0.2.2 — Spin It! 1.1.0 is the third official sample. It combines video and audio input using API version 2. Version 0.2.1 adds Balance It! 1.0.1 as an API version 2 sample for physics, drawing transforms and manual display. Dodge It! and Balance It! also run on plugin version 0.2.0. [API reference](docs/reference/api2.md) · [Examples](docs/tutorial/api2.md)
+v0.3.1 fixed a startup failure that could occur when multiple OBS instances started games at the same time. If you use v0.3.0, update only the plugin. Your API version 3 game ZIPs still work. For unmodified API version 1 or 2 games, use [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2).
+
+[Testing your own game](docs/how-to/local.md) · [Troubleshooting startup errors](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [Estimating asset sizes](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [Migration guide for API versions 1 and 2](docs/reference/game.md#旧ゲームzipの移行)
 
 ### Test environment
 
@@ -163,7 +169,7 @@ JavaScript でゲームのルールを書き、OBS の映像ソースやシー�
 背景を透過したアバターや Web カメラの映像を使うと、人物の輪郭に合わせて当たり判定ができます。たとえば、次のコードは入力映像の中央で不透明度が 50% 以上になると `HIT` を表示します。
 
 ```js
-let player;
+let player, hit;
 
 function start() {
   player = input("player");
@@ -174,7 +180,11 @@ function update(dt) {
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
 
-  if (player.alphaAt(x, y) >= 0.5) {
+  hit = player.alphaAt(x, y) >= 0.5;
+}
+
+function render() {
+  if (hit) {
     draw.text("HIT", 100, 100, 64);
   }
 }
@@ -222,23 +232,23 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 ### 自分のアバターで遊ぶ
 
-本体ZIPと遊びたいゲームのZIPをダウンロードします。以下のリンクはv0.2.2の公開後に利用できます。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+本体ZIPと遊びたいゲームのZIPをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Dodge-It.zip)
-- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Balance-It.zip)
-- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.2.2/Spin-It.zip)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Dodge-It.zip)
+- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Balance-It.zip)
+- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Spin-It.zip)
 
 <details>
 <summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.2.2`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.3.2`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.2.2
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
 ```
 
 </details>
@@ -255,7 +265,7 @@ gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source
 
 ### ゲーム制作時の制約
 
-- 映像入力と、API版2で追加した音声入力を各1件まで指定できます。どちらも省略できます。OBSの「音声入力」でマイクやメディアを選ぶと、ゲームに音量だけが渡ります。
+- 映像入力と音声入力を各1件まで指定できます。どちらも省略できます。OBSの「音声入力」でマイクやメディアを選ぶと、ゲームに音量だけが渡ります。
 - ゲーム内時間はゲーム更新 1 回につき 1/30 秒進みます。通常、OBS の出力が 30 fps なら毎フレーム、60 fps なら 2 フレームごとに更新します。見送った更新を補わないため、高負荷時にゲーム内の時間が実時間より遅れる場合があります。
 - 映像の不透明度を 320 × 180 の格子で調べます。細い輪郭や小さな穴を判定できない場合があります。
 
@@ -276,7 +286,9 @@ gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source
 
 ### 更新情報
 
-v0.2.2で3作目の公式サンプル「Spin It!」1.1.0を配布予定です。API版2の映像入力と音声入力を組み合わせています。0.2.1で物理演算、座標変換、手動表示を使うAPI版2のサンプル「Balance It!」1.0.1を追加しました。本体0.2.0でもDodge It! と Balance It!を遊べます。[APIリファレンス](docs/reference/api2.md) · [最小例](docs/tutorial/api2.md)
+複数の OBS から同時にゲームを開始すると、一部のゲームが起動しない問題を v0.3.1 で修正しました。v0.3.0 をお使いの場合は本体だけを更新してください。API版3のゲームZIPを引き続き使えます。API版1・2のゲームをそのまま遊ぶ場合は [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2) を使用してください。
+
+[自作ゲームの試験](docs/how-to/local.md) · [ゲーム実行時のトラブルシューティング](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [素材の容量の見積もり](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [API版1・2 からの移行手順](docs/reference/game.md#旧ゲームzipの移行)
 
 ### 動作確認環境
 

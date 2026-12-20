@@ -2,7 +2,7 @@
 
 Copyright 2026 AllegroMoltoV. GPL-2.0-or-later.
 
-[遊び方](../../docs/how-to/play.md#spin-it) · [API版2](../../docs/reference/api2.md)
+[遊び方](../../docs/how-to/play.md#spin-it) · [API版3](../../docs/reference/api2.md)
 
 リポジトリのルートで `python samples/spin-it/build.py Spin-It.zip` を実行すると、保存済みのPNGとWAVからゲームZIPを作れます。ライセンス全文をZIPコメントに収録します。
 

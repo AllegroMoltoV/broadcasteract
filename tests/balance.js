@@ -3,6 +3,9 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const code=fs.readFileSync(require("node:path").join(__dirname,"../samples/balance-it/main.js"),"utf8");
 const ctx=vm.createContext({assert,console});
 vm.runInContext(code+ `
+// Keep the post-landing choices reproducible in this VM only.
+let seed=17;
+Math.random=()=>((seed=seed*16807%2147483647)/2147483647);
 const b={x:0,y:0,width:1280,height:720};
 let cx=640;
 player={alphaAt:(x,y)=> ((x-cx)/90)**2+((y-200)/112)**2<=1 || (x>520 && x<750 && y>330) || (x>600 && x<609 && y>32) ? 1:0};
@@ -45,6 +48,7 @@ let peak=[0,0,0];
 function frame(){
     noodles=commands=ops=phys=depth=0;
     update(1/30);
+    if(!ended) render();
     peak=peak.map((v,i)=>Math.max(v,[commands,ops,phys][i]));
     assert(commands<=64 && ops<=256 && phys<=512 && bodies.length<=64 && depth===0);
 }
@@ -78,6 +82,7 @@ frame();
 assert.equal(score,48);assert.equal(phase,"win");
 for(let i=0;i<139;i++)frame();
 assert(ended);
+ended=false;
 phase="fall";score=47;
 bodies[boxes[47]].y=60;
 frame(); assert.equal(phase,"spill");assert.equal(score,47);

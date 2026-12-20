@@ -1,15 +1,23 @@
-Spin It! 1.1.0 joins Dodge It! and Balance It! as the third official sample. Lean left and right to steer. Use a short burst of voice to spin through monsters for one point each. Dodge steel walls even while spinning.
+If you play games with v0.3.1, you can keep your current plugin and game ZIPs. This release updates the tools and guides for game creators. The runtime, API version 3 and gameplay in all three samples are unchanged.
 
-- Extract only `broadcasteract-windows-x64.zip` to install the plugin. Choose `Spin-It.zip`, `Dodge-It.zip` or `Balance-It.zip` under `Game ZIP`.
-- For Spin It!, select a transparent upper-body scene for `Video input player` and your OBS microphone source for `Audio input mic`. On the title screen, stay quiet facing forward, then say “ah” at your usual volume when prompted and pause.
+### Testing your game
 
-[Watch Spin It!](https://youtu.be/X3uO0s-NcbM) · [Setup and gameplay for all three games](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.2/README.md#english)
+Download the [v0.3.2 source ZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.3.2.zip) for the test scripts. They are separate from the plugin ZIP.
+
+- [Test in a dedicated OBS setup](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/docs/how-to/local.md). Move the video input, capture a sequence of screenshots and wait for the game to end on its own.
+- [Browse screenshots](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/docs/how-to/local.md#保存した画像を一覧で見る) from the first run and the restart side by side with the recorded actions. Open the original images for a closer look.
+
+The guides are in Japanese. [Setup and gameplay](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/README.md#english)
 
 ---
 
-Dodge It! と Balance It! に続く3作目の公式サンプルとしてSpin It! 1.1.0を追加しました。体を左右に傾けて操縦し、短く声を出して回転攻撃でモンスターを倒します。1体につき1点です。回転中でも鉄の壁を避けてください。
+v0.3.1で遊んでいる方は、現在の本体とゲームZIPをそのまま使えます。今回はゲーム制作者向けの検証ツールと手順を更新しました。ゲームの実行処理、API版3、公式3作品の遊び方に変更はありません。
 
-- 本体の導入時に展開するファイルは`broadcasteract-windows-x64.zip`だけです。「ゲームZIP」で`Spin-It.zip`、`Dodge-It.zip`、`Balance-It.zip`のいずれかを選びます。
-- Spin It! では「映像入力 player」に背景が透明な上半身を映したシーンを、「音声入力 mic」にOBSのマイク音源を指定します。タイトル画面で正面を向いて静かに待ち、合図が出たら普段の声で「あー」と言って一度声を止めます。
+### 自作ゲームの検証
 
-[Spin It! のプレイ動画](https://youtu.be/X3uO0s-NcbM) · [導入手順と3作品の遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.2.2/README.md#日本語)
+検証スクリプトを使うには、本体ZIPとは別に[v0.3.2のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.3.2.zip)をダウンロードしてください。
+
+- [専用のOBSでゲームを試す](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/docs/how-to/local.md)際に、映像入力の移動、連続撮影、ゲームの自然終了までの待機ができます。
+- [保存画像の一覧](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/docs/how-to/local.md#保存した画像を一覧で見る)で初回と再開後の画面を操作記録と照合できます。各画像から原寸の画像を開けます。
+
+[導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.3.2/README.md#日本語)

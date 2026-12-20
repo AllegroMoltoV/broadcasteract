@@ -11,7 +11,7 @@ struct Package {
 	bool unsupported = false;
 	Failure failure = Failure::Zip;
 	std::string code, id, audioId;
-	bool modern = false, manual = false;
+	bool manual = false;
 	std::vector<std::string> names;
 	unsigned w = 0, h = 0;
 	ImageError imageError{};
@@ -90,8 +90,7 @@ struct Package {
 		};
 		if (!root || !json_is_integer(get("apiVersion")))
 			return false;
-		modern = json_integer_value(get("apiVersion")) == 2;
-		unsupported = !modern && json_integer_value(get("apiVersion")) != 1;
+		unsupported = json_integer_value(get("apiVersion")) != 3;
 		if (unsupported)
 			return false;
 		for (auto name : {"name", "version", "author"})
@@ -105,7 +104,7 @@ struct Package {
 		auto inputs = get("inputs");
 		if (!inputs)
 			return true;
-		if (!json_is_object(inputs) || json_object_size(inputs) > (modern ? 2u : 1u))
+		if (!json_is_object(inputs) || json_object_size(inputs) > 2u)
 			return false;
 		for (auto it = json_object_iter(inputs); it; it = json_object_iter_next(inputs, it)) {
 			std::string key = json_object_iter_key(it);
@@ -118,13 +117,13 @@ struct Package {
 			auto display = json_object_get(v, "display");
 			if (std::string(type) == "video" && id.empty()) {
 				id = key;
-				if (modern && display) {
+				if (display) {
 					if (!json_is_string(display) ||
 					    std::string(json_string_value(display)) != "manual")
 						return false;
 					manual = true;
 				}
-			} else if (modern && std::string(type) == "audio" && audioId.empty() && !display)
+			} else if (std::string(type) == "audio" && audioId.empty() && !display)
 				audioId = key;
 			else
 				return false;

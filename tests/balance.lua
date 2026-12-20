@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local o = obslua
+local capture = assert(loadfile(script_path() .. "capture.lua"))(o, script_path())
 local run, ticks, stopping = 0, 0, false
 
-local function flag(name)
-    local f = io.open(script_path() .. name, "r")
-    if not f then return false end
-    f:close()
-    return true
-end
+local flag = capture.flag
 
 local function mark(name)
     assert(io.open(script_path() .. name, "w")):close()
@@ -29,11 +25,7 @@ local function position(name)
     print("ACT installed input " .. name)
 end
 
-local function tick()
-    local game = o.obs_get_source_by_name("Game")
-    if not game then return end
-    local props = o.obs_source_properties(game)
-    local state = o.obs_property_description(o.obs_properties_get(props, "status"))
+local function step(game, props, state)
     if (run == 0 and state == "Ready") or (run == 1 and state == "Stopped" and flag("result")) then
         position("left")
         run = run + 1
@@ -56,14 +48,11 @@ local function tick()
         elseif flag("hide") then
             position("clear")
         end
-        if not stopping then o.obs_frontend_take_screenshot() end
+        if not stopping then capture.take() end
     elseif stopping and state == "Stopped" then
-        print("ACT installed stopped")
-        o.timer_remove(tick)
+        return true
     end
-    o.obs_properties_destroy(props)
-    o.obs_source_release(game)
 end
 
-function script_load(settings) o.timer_add(tick, 300) end
-function script_unload() o.timer_remove(tick) end
+function script_load(settings) capture.start(step, 300) end
+function script_unload() capture.unload() end
