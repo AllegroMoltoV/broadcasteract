@@ -1,3 +1,7 @@
 {
-  "os": ["windows"]
+  "name": "Broadcasteract",
+  "os": ["windows"],
+  "paidFeatures": false,
+  "paidServices": [],
+  "restrictedAssets": false
 }

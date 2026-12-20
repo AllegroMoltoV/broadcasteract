@@ -12,8 +12,14 @@ import zlib
 
 dest = Path(sys.argv[1])
 dest.mkdir(exist_ok=True)
-manifest = dict(apiVersion=1, version="1", name="Media", author="AllegroMoltoV",
+manifest = dict(apiVersion=3, version="1", name="Media", author="AllegroMoltoV",
                 width=1280, height=720)
+for version in (1, 2):
+    with zipfile.ZipFile(dest / f"legacy{version}.zip", "w") as legacy:
+        legacy.writestr("manifest.json", json.dumps(dict(manifest, apiVersion=version,
+                                                       inputs={"player": {"type": "video"}})))
+        legacy.writestr("main.js", "function start(){} function update(){game.end()} function stop(){}")
+
 buffer = io.BytesIO()
 with wave.open(buffer, "wb") as sound:
     sound.setparams((1, 2, 48000, 0, "NONE", ""))
@@ -24,9 +30,11 @@ script = """
 let frame = 0;
 function start() {}
 function update(dt) {
-    draw.image("icon.png", 50, 80, 192, 192);
-    draw.text("Score " + Math.floor(frame / 30), 280, 110, 84);
     if (frame++ % 30 === 0) audio.play("tone.wav");
+}
+function render() {
+    draw.image("icon.png", 50, 80, 192, 192);
+    draw.text("Score " + Math.floor((frame - 1) / 30), 280, 110, 84);
 }
 function stop() {}
 """
@@ -47,10 +55,11 @@ for name in ("media", "player", "broken", "exception", "tail", "double", "oversi
 let n=0;
 function start() {}
 function update() {
-    draw.image("icon.png", ++n, 0, 64, 64);
+    ++n;
     if (n === 1) audio.play("tone.wav");
     if (n === 10) game.end();
 }
+function render() { draw.image("icon.png", n, 0, 64, 64); }
 function stop() { if (n !== 10) throw Error("early stop"); }
 """
         if name == "limit":
@@ -63,8 +72,10 @@ function start() {
 }
 function update() {
     if (n++) { game.end(); return; }
-    for (let i=0;i<56;i++) draw.image("icon.png", i, 0, 64, 64);
     for (let i=0;i<8;i++) audio.play("tone.wav");
+}
+function render() {
+    for (let i=0;i<56;i++) draw.image("icon.png", i, 0, 64, 64);
 }
 function stop() {}
 """
@@ -78,10 +89,12 @@ function stop() {}
         if name == "exception":
             code = code.replace("frame = 0", "frame = 0; throw Error('test')")
         if name == "tail":
-            code = code.replace('audio.play("tone.wav");', 'audio.play("tone.wav"); draw.text("x", 0, 0, -1);')
-        if name in ("many", "voices"):
-            statement = 'draw.text("1",0,0,16);' if name == "many" else 'audio.play("tone.wav");'
-            code = code.replace('audio.play("tone.wav");', '{' + statement * (65 if name == "many" else 9) + '}')
+            code = code.replace('function render() {', 'function render() { draw.text("x", 0, 0, -1);')
+        if name == "many":
+            # 1 sound + 62 text commands + the original image and label = 65.
+            code = code.replace('function render() {', 'function render() { for(let i=0;i<62;i++) draw.text("1",0,0,16);')
+        if name == "voices":
+            code = code.replace('audio.play("tone.wav");', 'for(let i=0;i<9;i++) audio.play("tone.wav");')
         if name == "double":
             code = code.replace('audio.play("tone.wav");', '{audio.play("tone.wav");audio.play("tone.wav");}')
         z.writestr("main.js", code)
@@ -112,11 +125,41 @@ def png(w, h):
             + chunk(b"IDAT", zlib.compress(bytes((4 * w + 1) * h))) + chunk(b"IEND", b""))
 
 
+with zipfile.ZipFile(dest / "combined.zip", "w") as z:
+    z.writestr("manifest.json", json.dumps(dict(manifest, inputs={
+        "voice": {"type": "audio"}, "player": {"type": "video", "display": "manual"}})))
+    z.writestr("images/dot.png", b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(b"\0\xff\xff\xff\xff")) + chunk(b"IEND", b""))
+    z.writestr("main.js", """
+    let ball, level, s;
+    function start(){
+        physics.createWorld({gravityY:0});
+        ball=physics.createBody({x:800,y:100,radius:10});
+    }
+    function update(){
+        level=input("voice").levels();
+        if(input("player").alphaAt(300,300)<0.5) throw Error("mask");
+        physics.step();
+        s=physics.state(ball);
+    }
+    function render(){
+        draw.save();draw.translate(s.x,s.y);draw.rotate(Math.PI/2);
+        draw.save();draw.scale(2,1);draw.image("dot.png",0,0,40,20);draw.restore();
+        draw.video("player",0,0,128,72);draw.text("A",160,0,36);draw.restore();
+        draw.image("dot.png",20,20,20,20);
+        draw.text([level.available,level.rms,level.peak].join(","),30,600,24);
+        draw.translate(23,34);
+    }
+    function stop(){}
+    """)
+
+
 for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193, 1),
                    ("pcm", 0, 0), ("pcm_over", 0, 0)):
     with zipfile.ZipFile(dest / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(manifest))
-        z.writestr("main.js", "function start(){} function update(){game.end()} function stop(){}")
+        z.writestr("main.js", "function start(){} function update(){game.end()} function render(){} function stop(){}")
         if w:
             z.writestr("images/image.png", png(w, h))
         else:
@@ -143,8 +186,8 @@ for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "tex
     }.get(case, 'draw.text("a".repeat(127),-65536,65536,12);draw.text("A",0,0,256)')
     with zipfile.ZipFile(dest / (case + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(spec))
-        z.writestr("main.js", "function start(){} function stop(){} function update(){"
-                   + statement + ";game.end()}")
+        z.writestr("main.js", "let n=0;function start(){} function stop(){} function update(){if(n++)game.end()}"
+                   + "function render(){" + statement + ";}")
         for i in range(33 if case == "assets" else 32):
             name = str(i).zfill(124 if case == "filename" else 123)
             rate = (7999 if case == "rate_low" else 8000) if i == 0 else (
@@ -160,7 +203,7 @@ for size in (1048575, 1048576):
     path = dest / f"zip{size}.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("manifest.json", json.dumps(manifest))
-        z.writestr("main.js", "function start(){} function stop(){} function update(){game.end()}"
+        z.writestr("main.js", "function start(){} function stop(){} function update(){game.end()} function render(){}"
                    + " " * 1048000)
     with zipfile.ZipFile(path, "a") as z:
         z.comment = b"x" * (size - path.stat().st_size)

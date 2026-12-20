@@ -1,20 +1,23 @@
 # Broadcasteract の設計資料
 
-Broadcasteract は OBS Studio の映像をゲーム入力に使う独立プラグインである。ゲーム制作者が JavaScript で動作を記述する。配信者がゲームZIPを選び、映像入力が必要なゲームに入力ソースを割り当てる。
+Broadcasteract は OBS Studio の映像と音量をゲーム入力に使う独立プラグインである。ゲーム制作者が JavaScript で動作を記述する。配信者がゲームZIPを選び、映像入力が必要なゲームに入力ソースを割り当てる。
 
-[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md)
+[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md) · [自作のゲームZIPを専用OBSで試す](how-to/local.md)
 
-## 実装と確認の範囲
+[API版3 の物理演算・音声入力・描画変換](reference/api2.md) · [物理・音声・座標変換の最小例](tutorial/api2.md)
 
-Windows x64 の通常版で、ゲームZIPの読み込み、入力ソースの改名・削除と再割り当て、ゲーム開始・ゲーム停止、再読み込み、PNG と文字の描画を確認した。日英の画面で未割り当ての案内と保存済みホットキーを確認した。シーン復帰時に停止状態を保ち、手動で再開できる。検証版で OBS の音声出力を 30 fps と 60 fps で測定し、同じ効果音を 1 回鳴らす場合と同時に 2 回鳴らす場合を区別した。
+## 対応するゲームZIP
 
-Dodge It! の静止時の命中と移動時の回避・加点を透過の試験映像で確認した。VRM Actor を使った実アバターでの操作感もユーザーテストで合格と判定された。Windows x64の本体ZIPを新規のポータブルOBS Studio 33.0.3に導入した。30 fpsと60 fpsでPC内のRTMP受信と録画を比較し、両方で予告音と得点の進行を確認した。外部配信サービスでの遅延と第三者による制作は未確認である。
+v0.3.2 で使えるゲームZIPは API版3 に限る。旧ゲームZIPを使う場合は本体 v0.2.2 を使用する。ゲーム制作者向けに [移行手順](reference/game.md#旧ゲームzipの移行) を示す。
+
+公式 3 作品のうち、Dodge It! で映像入力の自動表示と回避判定、Balance It! で手動表示と物理演算、Spin It! で音量と動きの組み合わせを試せる。
 
 ## 参照資料
 
 | 調べる内容 | 文書 |
 | --- | --- |
 | 日英の表記、入力と配置、時刻の区別 | [用語集](reference/term.md) |
+| v0.3.2 で守る動作と品質目標 | [ゲーム更新と描画の保証範囲](reference/runtime.md) |
 | 利用場面、対象範囲と合格条件 | [v0 の要件](reference/requirements.md) |
 | ZIP の構成、座標、JavaScript の呼び出し | [ゲームZIPと API](reference/game.md) |
 
@@ -27,5 +30,9 @@ Dodge It! の静止時の命中と移動時の回避・加点を透過の試験�
 | [003 信頼しないゲームの実行境界](decision/003-runtime.md) | 確定 |
 | [004 配布物とライセンス](decision/004-distribution.md) | 確定 |
 | [005 既存機能の再利用とゲーム更新の出力](decision/005-reuse.md) | 確定 |
+| [006 API版3 の実行境界](decision/006-game-api.md) | 確定 |
+| [007 公式サンプルの試験と合格条件](decision/007-game-tests.md) | 確定 |
+| [008 映像入力の保持と遅れたゲーム更新の扱い](decision/008-response.md) | 確定 |
+| [009 ゲーム更新と描画命令の生成を分ける](decision/009-update-render.md) | 確定 |
 
 確定済みの判断には適用範囲と理由を示す。提案には採用を決める条件を示す。

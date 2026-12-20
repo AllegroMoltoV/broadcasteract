@@ -1,4 +1,4 @@
-param([string]$Dodge, [ValidateSet(30,60)] [int]$Fps, [string]$Output, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
+param([string]$Dodge, [ValidateSet(15,30,60)] [int]$Fps, [string]$Output, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
 $ErrorActionPreference='Stop'
 $obs=(Resolve-Path -LiteralPath $Portable).Path
 $root=(Resolve-Path -LiteralPath .tmp).Path + [IO.Path]::DirectorySeparatorChar
@@ -40,8 +40,8 @@ BaseCX=1920
 BaseCY=1080
 OutputCX=1920
 OutputCY=1080
-FPSType=0
-FPSCommon=$Fps
+FPSType=1
+FPSInt=$Fps
 [Audio]
 SampleRate=48000
 ChannelSetup=Stereo
@@ -62,9 +62,9 @@ if ($Packages) {
  if($LASTEXITCODE){throw "media fixtures"}
  Copy-Item "$build/broadcasteract-worker.exe" "$plugin/broadcasteract-worker.exe"
  foreach($name in 'invalid','solo','video','loop'){
-  $m=@{apiVersion=1;name='試験';author='ACT';version='1';width=640;height=360}
+  $m=@{apiVersion=3;name='試験';author='ACT';version='1';width=640;height=360}
   $verify='game.width!==640'
-  if($name -eq 'invalid'){$m.apiVersion=2}
+  if($name -eq 'invalid'){$m.apiVersion=4}
   if($name -eq 'video'){
    $m.inputs=@{player=@{type='video'}}
    $m.width=1280
@@ -72,8 +72,8 @@ if ($Packages) {
    $verify='game.width!==1280 || input("player").bounds().width!==1280'
   }
   Set-Content "$Output/manifest.json" ($m | ConvertTo-Json -Depth 5) -Encoding utf8NoBom
-  Set-Content "$Output/main.js" "let n=0;function start(){} function update(dt){if(dt!==1/30 || $verify)throw 1;if(++n===5)game.end()} function stop(){if(n!==5)throw 2}" -Encoding utf8NoBom
-  if ($name -eq 'loop') { Set-Content "$Output/main.js" 'function start(){} function update(dt){} function stop(){}' -Encoding utf8NoBom }
+  Set-Content "$Output/main.js" "let n=0;function start(){} function update(dt){if(dt!==1/30 || $verify)throw 1;if(++n===5)game.end()} function render(){} function stop(){if(n!==5)throw 2}" -Encoding utf8NoBom
+  if ($name -eq 'loop') { Set-Content "$Output/main.js" 'function start(){} function update(dt){} function render(){} function stop(){}' -Encoding utf8NoBom }
   Compress-Archive -LiteralPath "$Output/manifest.json","$Output/main.js" -DestinationPath "$Output/$name.zip" -Force
  }
 }
@@ -81,7 +81,9 @@ $env:ACT_EXTENDED=if ($Extended) {'1'} else {$null}
 $env:ACT_IPC=if ($Worker -or $Extended) {'1'} else {$null}
 $p=Start-Process -FilePath "$bin/obs64.exe" -WorkingDirectory $bin -WindowStyle Hidden -ArgumentList '--portable','--multi','--disable-updater','--disable-shutdown-check' -PassThru
 Write-Output "Test process $($p.Id) @ $Fps"
-if (!$p.WaitForExit(65000)){
+# The probe counts video frames. At 15 fps the same frame sequence takes twice as long.
+$timeoutMs = 65000 * [Math]::Max(1.0, 30.0 / $Fps)
+if (!$p.WaitForExit([int]$timeoutMs)){
  [void]$p.CloseMainWindow()
  if (!$p.WaitForExit(5000)) { $p.Kill() }
  throw "Timeout on PID $($p.Id)"

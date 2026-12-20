@@ -1,43 +1,60 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local o = obslua
-local started, moved, stopping = false, false, false
-local shots = 0
-local function tick()
-    local game = o.obs_get_source_by_name("Game")
-    if not game then return end
-    local props = o.obs_source_properties(game)
-    local state = o.obs_property_description(o.obs_properties_get(props, "status"))
-    if not started and state == "Ready" then
-        print("ACT installed ready")
+local capture = assert(loadfile(script_path() .. "capture.lua"))(o, script_path())
+local run, moved, stopping = 0, false, false
+local flag = capture.flag
+local shift, skip = flag("shift"), flag("skip")
+local function position(file)
+    if shift then
+        local scene = o.obs_get_source_by_name("Motion")
+        local item = o.obs_scene_find_source(o.obs_scene_from_source(scene), "Player")
+        local pos = o.vec2()
+        pos.x = file == "right.png" and 900 or 0
+        o.obs_sceneitem_set_pos(item, pos)
+        o.obs_source_release(scene)
+        return
+    end
+    local player = o.obs_get_source_by_name("Player")
+    local settings = o.obs_data_create()
+    o.obs_data_set_string(settings, "file", script_path() .. file)
+    o.obs_source_update(player, settings)
+    o.obs_data_release(settings)
+    o.obs_source_release(player)
+end
+local following = false
+local function step(game, props, state)
+    if (run == 0 and state == "Ready") or (run == 1 and stopping and state == "Stopped") then
+        if run == 1 then position("left.png") end
+        run, moved, stopping = run + 1, false, false
         o.obs_property_button_clicked(o.obs_properties_get(props, "start"), game)
-        started = true
+        print("ACT installed start " .. run)
     elseif state == "Running" and not stopping then
-        local flag = io.open(script_path() .. "stop", "r")
-        if flag then
-            flag:close()
+        if run == 2 and not flag("restarted") then
+            assert(io.open(script_path() .. "restarted", "w")):close()
+        end
+        if flag(run == 1 and "first-stop" or "stop") then
             o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
             stopping = true
         else
-            if not moved and shots == 2 then
-                local player = o.obs_get_source_by_name("Player")
-                local settings = o.obs_data_create()
-                o.obs_data_set_string(settings, "file", script_path() .. "right.png")
-                o.obs_source_update(player, settings)
-                o.obs_data_release(settings)
-                o.obs_source_release(player)
+            local moving = not moved and flag("aim" .. run)
+            local start = moving and o.os_gettime_ns()
+            if moving then
+                position("right.png")
                 moved = true
-                print("ACT installed moved")
             end
-            o.obs_frontend_take_screenshot()
-            shots = shots + 1
+            local request = (moving or following) and o.os_gettime_ns()
+            local save = not (moving and skip)
+            if save then save = capture.take() end
+            if moving or following then
+                print(string.format("ACT installed %s %d start_ns=%.0f request_ns=%.0f save=%d",
+                    moving and "moved" or "following", run, start or request, request, save and 1 or 0))
+            end
+            following = moving
         end
-    elseif stopping and state == "Stopped" then
-        print("ACT installed stopped")
-        o.timer_remove(tick)
+    elseif run == 2 and stopping and state == "Stopped" then
+        return true
     end
-    o.obs_properties_destroy(props)
-    o.obs_source_release(game)
 end
 
-function script_load(settings) o.timer_add(tick, 300) end
-function script_unload() o.timer_remove(tick) end
+function script_load(settings) capture.start(step, 300) end
+function script_unload() capture.unload() end

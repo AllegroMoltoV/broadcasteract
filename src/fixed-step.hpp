@@ -6,6 +6,17 @@ namespace act {
 struct FixedStep {
 	static constexpr uint32_t hz = 30;
 	static constexpr double seconds = 1.0 / hz;
+	// Three capture intervals at the slower rate plus one game step.
+	// Carry the fractional QPC remainder through the last division.
+	static constexpr int64_t videoBudget(int64_t frequency, uint32_t num, uint32_t den)
+	{
+		if (!num || !den)
+			return 0;
+		if (num >= int64_t(den) * hz)
+			return frequency * 4 / hz;
+		const auto frames = 3 * frequency * den;
+		return frames / num + (frequency + frames % num * hz / num) / hz;
+	}
 	// OBS frame times are integer multiples of its truncated nanosecond interval.
 	// Keep the rate as a fraction to avoid drifting by one frame at 60 fps.
 	uint64_t anchor = 0, slot = 0;
