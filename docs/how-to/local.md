@@ -4,7 +4,7 @@ API版3のゲームを2回起動し、初回と再開後のゲーム更新と画
 
 ## 準備
 
-1. [v0.3.1 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.1) を取得する。GitHub でこの手順を開いた版の[リポジトリのルート](../../)に戻り、`Code` → `Download ZIP` でソース一式を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
+1. [v0.3.1 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.1) を取得する。[GitHub のリポジトリ](https://github.com/AllegroMoltoV/broadcasteract)でこの手順と同じタグまたはブランチを選び、`Code` → `Download ZIP` でソース一式を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
 2. [OBS の Windows x64 用 ZIP](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) をモジュールも含めてすべて新しいフォルダーに展開し、直下に空の `portable_mode.txt` を置く。通常版の本体 ZIP をその中の `plugins` に展開し、`plugins/broadcasteract/broadcasteract.dll` を確認する。起動前の状態を原本として保存する。
 3. 試行ごとに原本を複製する。以下の例で使う複製先は `D:\Probe\silent` と `D:\Probe\sound`。既存の `config` や試験結果があるフォルダーを指定すると、起動前に処理を中止する。
 4. [ゲームZIP](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
