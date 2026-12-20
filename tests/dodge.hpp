@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Included by the portable integration probe. Observe the public output of the unmodified ZIP.
-void dodgeTests(obs_source_t *source, obs_source_t *input)
+void dodgeTests(obs_source_t *source, obs_source_t *input, std::ostream &trace)
 {
 	for (auto scenario : {"still", "still40", "still60", "move", "thin", "alpha", "lost"}) {
+		trace << "begin " << scenario << std::endl;
 		std::string name = scenario;
 		bool move = name == "move", thin = name == "thin", alpha = name == "alpha", lost = name == "lost";
 		unsigned start = 0, sounds = 0, peakOps = 0, before = 0, lastScore = 0;
@@ -114,11 +115,16 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 		for (int k = 0; k < 280 && !done; k++) {
 			Sleep(50);
 			bool remove = false;
+			unsigned updates = 0;
 			graphics([&] {
+				updates = game->completed;
 				remove = lost && !removed && start && game->completed >= start + 31;
 				done = game->session > before && game->stage == Game::Stage::Idle &&
 				       game->command == Game::Command::None;
 			});
+			// Sample outside the graphics task, roughly twice a second.
+			if (k % 10 == 0 || done)
+				trace << "progress " << scenario << " " << updates << std::endl;
 			if (remove) {
 				obs_source_remove(input);
 				removed = true;
@@ -145,5 +151,6 @@ void dodgeTests(obs_source_t *source, obs_source_t *input)
 					 count == start + (move ? 225 : 135) && (!move || delayed);
 			check(done && valid, scenario);
 		});
+		trace << "end " << scenario << std::endl;
 	}
 }

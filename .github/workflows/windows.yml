@@ -45,11 +45,22 @@ jobs:
         run: ./.tmp/ci/probe/Release/worker-test.exe (Resolve-Path .tmp/ci/probe/Release/broadcasteract-worker.exe).Path .tmp/ci/dist/Dodge-It.zip
       - run: ./scripts/portable-obs.ps1 -Work .tmp/ci
       - name: Verify game output in portable OBS
+        id: portable
+        env:
+          ACT_CI_DIAGNOSTICS: ${{ runner.temp }}/probe-diagnostics.txt
         run: |
           foreach ($fps in 30,60) {
             ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/packages-$fps" -Packages
             ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/results-$fps" -Dodge .tmp/ci/dist/Dodge-It.zip
           }
+
+      - name: Save failed portable probe diagnostics
+        if: failure() && steps.portable.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: probe-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/probe-diagnostics.txt
+          if-no-files-found: warn
 
   installed:
     strategy:
