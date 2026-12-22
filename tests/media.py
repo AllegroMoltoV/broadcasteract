@@ -15,7 +15,7 @@ dest.mkdir(exist_ok=True)
 manifest = dict(apiVersion=3, version="1", name="Media", author="AllegroMoltoV",
                 width=1280, height=720)
 for version in (1, 2):
-    with zipfile.ZipFile(dest / f"legacy{version}.zip", "w") as legacy:
+    with zipfile.ZipFile(dest / f"legacy{version}.bactgame", "w") as legacy:
         legacy.writestr("manifest.json", json.dumps(dict(manifest, apiVersion=version,
                                                        inputs={"player": {"type": "video"}})))
         legacy.writestr("main.js", "function start(){} function update(){game.end()} function stop(){}")
@@ -39,7 +39,7 @@ function render() {
 function stop() {}
 """
 for name in ("media", "player", "broken", "exception", "tail", "double", "oversize", "duplicate", "traversal", "link", "absolute", "collision", "many", "voices", "timing", "limit", "aggregate"):
-    with zipfile.ZipFile(dest / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(dest / (name + ".bactgame"), "w", zipfile.ZIP_DEFLATED) as z:
         m = manifest.copy()
         if name in ("player", "timing"):
             m["inputs"] = {"player": {"type": "video"}}
@@ -125,7 +125,7 @@ def png(w, h):
             + chunk(b"IDAT", zlib.compress(bytes((4 * w + 1) * h))) + chunk(b"IEND", b""))
 
 
-with zipfile.ZipFile(dest / "combined.zip", "w") as z:
+with zipfile.ZipFile(dest / "combined.bactgame", "w") as z:
     z.writestr("manifest.json", json.dumps(dict(manifest, inputs={
         "voice": {"type": "audio"}, "player": {"type": "video", "display": "manual"}})))
     z.writestr("images/dot.png", b"\x89PNG\r\n\x1a\n"
@@ -157,7 +157,7 @@ with zipfile.ZipFile(dest / "combined.zip", "w") as z:
 
 for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193, 1),
                    ("pcm", 0, 0), ("pcm_over", 0, 0)):
-    with zipfile.ZipFile(dest / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(dest / (name + ".bactgame"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(manifest))
         z.writestr("main.js", "function start(){} function update(){game.end()} function render(){} function stop(){}")
         if w:
@@ -184,7 +184,7 @@ for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "tex
         "heap": "new ArrayBuffer(67108865)",
         "stack": "(function recurse(){recurse()})()",
     }.get(case, 'draw.text("a".repeat(127),-65536,65536,12);draw.text("A",0,0,256)')
-    with zipfile.ZipFile(dest / (case + ".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(dest / (case + ".bactgame"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(spec))
         z.writestr("main.js", "let n=0;function start(){} function stop(){} function update(){if(n++)game.end()}"
                    + "function render(){" + statement + ";}")
@@ -200,7 +200,7 @@ for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "tex
 
 
 for size in (1048575, 1048576):
-    path = dest / f"zip{size}.zip"
+    path = dest / f"zip{size}.bactgame"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("manifest.json", json.dumps(manifest))
         z.writestr("main.js", "function start(){} function stop(){} function update(){game.end()} function render(){}"
@@ -208,3 +208,6 @@ for size in (1048575, 1048576):
     with zipfile.ZipFile(path, "a") as z:
         z.comment = b"x" * (size - path.stat().st_size)
     assert path.stat().st_size == size
+
+with zipfile.ZipFile(dest / "outer.bactgame", "w") as outer:
+    outer.write(dest / "combined.bactgame", "Example.bactgame")

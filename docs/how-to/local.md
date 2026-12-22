@@ -1,13 +1,13 @@
-# 自作のゲームZIPを専用OBSで試す
+# 自作のゲームパッケージを専用OBSで試す
 
-API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.3.2 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
+API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.4.0 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
 
 ## 準備
 
-1. [v0.3.2 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.2) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.3.2.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
+1. [v0.4.0 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.4.0) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.4.0.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
 2. [OBS の Windows x64 用 ZIP](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) をモジュールも含めてすべて新しいフォルダーに展開し、直下に空の `portable_mode.txt` を置く。通常版の本体 ZIP をその中の `plugins` に展開し、`plugins/broadcasteract/broadcasteract.dll` を確認する。起動前の状態を原本として保存する。
 3. 試行ごとに原本を複製する。以下の例で使う複製先は `D:\Probe\silent` と `D:\Probe\sound`。既存の `config` や試験結果があるフォルダーを指定すると、起動前に処理を中止する。
-4. [ゲームZIP](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
+4. [ゲームパッケージ](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
 
 本体 ZIP に試験スクリプトは含まれない。連続撮影にはこの手順と同じ版の `tests` フォルダーを使う。仮想環境の準備後に `.venv\Scripts\python.exe tests/local.py --help` で `--wait-end` の記載を確認する。
 
@@ -16,8 +16,8 @@ API版3のゲームを2回起動し、初回と再開後のゲーム更新と画
 ```powershell
 py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install Pillow==13.0.0
-.venv\Scripts\python.exe tests/local.py --obs D:\Probe\silent --game D:\Probe\Example.zip --png D:\Probe\avatar.png
-.venv\Scripts\python.exe tests/local.py --obs D:\Probe\sound --game D:\Probe\Example.zip --png D:\Probe\avatar.png --tone-at 2
+.venv\Scripts\python.exe tests/local.py --obs D:\Probe\silent --game D:\Probe\Example.bactgame --png D:\Probe\avatar.png
+.venv\Scripts\python.exe tests/local.py --obs D:\Probe\sound --game D:\Probe\Example.bactgame --png D:\Probe\avatar.png --tone-at 2
 ```
 
 - `--obs` に試験専用の複製先を指定する。配信や録画を開始せず、試験終了時に起動した OBS を閉じる。
@@ -27,10 +27,10 @@ py -3.13 -m venv .venv
 
 ## ミスで終了するゲームを試す
 
-頭でボールを跳ね返すゲームを例にする。最初の球が中央、次の球が右に落ちると想定する。新しい複製先 `D:\Probe\volley` と完成したゲームZIPを使う。1280×720 の透過 PNG に頭の中心を左右の中央、頭頂を上から約340 px の位置に描く。
+頭でボールを跳ね返すゲームを例にする。最初の球が中央、次の球が右に落ちると想定する。新しい複製先 `D:\Probe\volley` と完成したゲームパッケージを使う。1280×720 の透過 PNG に頭の中心を左右の中央、頭頂を上から約340 px の位置に描く。
 
 ```powershell
-.venv\Scripts\python.exe tests/local.py --obs D:\Probe\volley --game D:\Probe\Volley.zip --png D:\Probe\player.png --move 1.65 -230 --move 1.65 160 --wait-end 12 --capture-interval 0.32
+.venv\Scripts\python.exe tests/local.py --obs D:\Probe\volley --game D:\Probe\Volley.bactgame --png D:\Probe\player.png --move 1.65 -230 --move 1.65 160 --wait-end 12 --capture-interval 0.32
 ```
 
 - `--move 秒 X` で各回に1回だけ画像を横に移動する。1組なら両回に適用し、2組なら初回、再開後の順に使う。指定時は PNG の余白と大きさを保ち、毎回左上を原点に戻す。X にシーン上の移動量を −1280〜1280 px で指定する。負なら左、正なら右に動く。省略時は不透明な部分を切り抜いて左半分に収め、約1秒後に右半分へ移す。
@@ -56,7 +56,7 @@ py -3.13 -m venv .venv
 
 ## 音声入力と反応を区別する例
 
-次のファイルをゲームZIPの直下に入れ、上の2通りの指定で比較する。左右の中央に不透明な部分がくるよう、中央が不透明な円形の PNG を使う。`RECEIVED` は音声ブロックを1回以上受けた状態を表す。`ACTION` はピークが0を超えたときにゲームが起こす反応である。ミュート中に `RECEIVED` と `WAIT` が同時に出る場合もある。
+次のファイルをゲームパッケージの直下に入れ、上の2通りの指定で比較する。左右の中央に不透明な部分がくるよう、中央が不透明な円形の PNG を使う。`RECEIVED` は音声ブロックを1回以上受けた状態を表す。`ACTION` はピークが0を超えたときにゲームが起こす反応である。ミュート中に `RECEIVED` と `WAIT` が同時に出る場合もある。
 
 `manifest.json`
 
@@ -99,3 +99,5 @@ function stop() {}
 CLI の標準出力は UTF-8 で読み取る。正常終了時に `act-test/runs.json` に実行番号、更新数、終了理由、操作と撮影要求の実時間、保存画像への相対パスを記録する。`before` と `after` は移動前後の撮影要求を指す。映像入力のない連続撮影では全画像を `before` と記録する。要求直後の画面に移動が反映されていない場合、次の画像も調べる。得点や勝敗を自動判定しない。
 
 終了コード 0 は、両方の実行で更新数が増え、操作前後の画像を復号し、停止と OBS の正常終了を確認したことを示す。操作完了前の自然終了では未完了の操作を報告する。音源の操作記録だけでは、音声入力の受信とゲームの反応を確定できない。[音量の表示例](../tutorial/api2.md#マイクの音量を表示する) で `available` と音量を確認し、得点や表示の変化を別に比較する。画面から判別できない項目は未確認とする。
+
+動作確認を終えたら、[ゲームパッケージと配布ページを用意します](distribute.md)。

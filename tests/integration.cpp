@@ -329,14 +329,14 @@ void run()
 				      name);
 			});
 		};
-		for (auto name : {"zip1048576.zip", "wide.zip",      "assets.zip",   "rate_low.zip",  "rate_high.zip",
-				  "filename.zip",   "text.zip",      "coord.zip",    "font.zip",      "surface.zip",
-				  "heap.zip",       "stack.zip",     "id_over.zip",  "height.zip",    "width.zip",
-				  "pcm_over.zip",   "aggregate.zip", "absolute.zip", "collision.zip", "many.zip",
-				  "voices.zip",     "invalid.zip",   "oversize.zip", "link.zip",      "traversal.zip",
-				  "duplicate.zip",  "exception.zip", "tail.zip"})
+		for (auto name : {"zip1048576.bactgame", "wide.bactgame",      "assets.bactgame",   "rate_low.bactgame",  "rate_high.bactgame",
+				  "filename.bactgame",   "text.bactgame",      "coord.bactgame",    "font.bactgame",      "surface.bactgame",
+				  "heap.bactgame",       "stack.bactgame",     "id_over.bactgame",  "height.bactgame",    "width.bactgame",
+				  "pcm_over.bactgame",   "aggregate.bactgame", "absolute.bactgame", "collision.bactgame", "many.bactgame",
+				  "voices.bactgame",     "invalid.bactgame",   "oversize.bactgame", "link.bactgame",      "traversal.bactgame",
+				  "duplicate.bactgame",  "exception.bactgame", "tail.bactgame", "outer.bactgame"})
 			play(name, false, 3, 0, 0);
-		for (auto name : {"legacy1.zip", "legacy2.zip"}) {
+		for (auto name : {"legacy1.bactgame", "legacy2.bactgame"}) {
 			play(name, true, 3, 0, 0);
 			auto saved = obs_source_get_settings(source);
 			auto props = obs_source_properties(source);
@@ -348,9 +348,14 @@ void run()
 			obs_properties_destroy(props);
 			obs_data_release(saved);
 		}
-		play("solo.zip", false, 0, 5, 640);
-		play("video.zip", false, 4, 0, 1280);
-		play("video.zip", true, 0, 5, 1280);
+		for (auto name : {"solo.zip", "solo.bactgame.zip"}) {
+			std::filesystem::copy_file(dir / "solo.bactgame", dir / name,
+						   std::filesystem::copy_options::overwrite_existing);
+			play(name, false, 7, 0, 0);
+		}
+		play("solo.BACTGAME", false, 0, 5, 640);
+		play("video.bactgame", false, 4, 0, 1280);
+		play("video.bactgame", true, 0, 5, 1280);
 		auto properties = obs_source_properties(source);
 		auto list = obs_properties_get(properties, "input");
 		bool valid = obs_property_visible(list) &&
@@ -361,7 +366,7 @@ void run()
 		check(valid, "declared input excludes self");
 		obs_properties_destroy(properties);
 		auto settings = obs_data_create();
-		obs_data_set_string(settings, "package", (dir / "loop.zip").u8string().c_str());
+		obs_data_set_string(settings, "package", (dir / "loop.bactgame").u8string().c_str());
 		obs_source_update(source, settings);
 		obs_data_release(settings);
 		auto waitStatus = [&](unsigned status) {
@@ -378,15 +383,31 @@ void run()
 		obs_properties_destroy(properties);
 		click("start");
 		check(waitStatus(2), "start button");
+		auto selectPackage = [&](const char *name) {
+			auto selection = obs_data_create();
+			obs_data_set_string(selection, "package", (dir / name).u8string().c_str());
+			obs_source_update(source, selection);
+			obs_data_release(selection);
+		};
+		selectPackage("solo.zip");
+		check(waitStatus(7), "reject ZIP during play");
+		auto retained = obs_source_get_settings(source);
+		check(!strcmp(obs_data_get_string(retained, "input"), obs_source_get_uuid(input)),
+		      "ZIP rejection retains input");
+		obs_data_release(retained);
+		selectPackage("loop.bactgame");
+		check(waitStatus(1), "inspect after ZIP rejection");
+		click("start");
+		check(waitStatus(2), "recover after rejecting ZIP during play");
 		click("stop");
 		check(waitStatus(0), "stop button");
-		std::filesystem::copy_file(dir / "video.zip", dir / "loop.zip",
+		std::filesystem::copy_file(dir / "video.bactgame", dir / "loop.bactgame",
 					   std::filesystem::copy_options::overwrite_existing);
 		click("reload");
-		check(waitStatus(1) && obs_source_get_width(source) == 1280, "reload replaced ZIP");
+		check(waitStatus(1) && obs_source_get_width(source) == 1280, "reload replaced package");
 		auto setPlayer = [&](obs_source_t *src) {
 			auto data = obs_data_create();
-			obs_data_set_string(data, "package", (dir / "player.zip").u8string().c_str());
+			obs_data_set_string(data, "package", (dir / "player.bactgame").u8string().c_str());
 			obs_data_set_string(data, "input", obs_source_get_uuid(src));
 			obs_source_update(source, data);
 			obs_data_release(data);
@@ -399,14 +420,14 @@ void run()
 			fixture->moving = false;
 			fixture->x = 208;
 		});
-		testApi3(game, source, input, (dir / "combined.zip").u8string(), check, graphics, click, waitStatus, trace);
+		testApi3(game, source, input, (dir / "combined.bactgame").u8string(), check, graphics, click, waitStatus, trace);
 		graphics([&] { fixture->moving = true; });
-		play("zip1048575.zip", false, 0, 1, 1280);
-		play("edge.zip", false, 0, 2, 8192);
-		play("id_max.zip", true, 0, 2, 8192);
-		play("pixels.zip", false, 0, 1, 1280);
-		play("pcm.zip", false, 0, 1, 1280);
-		play("limit.zip", false, 0, 2, 1280);
+		play("zip1048575.bactgame", false, 0, 1, 1280);
+		play("edge.bactgame", false, 0, 2, 8192);
+		play("id_max.bactgame", true, 0, 2, 8192);
+		play("pixels.bactgame", false, 0, 1, 1280);
+		play("pcm.bactgame", false, 0, 1, 1280);
+		play("limit.bactgame", false, 0, 2, 1280);
 		static_assert(FixedStep::videoBudget(10000000, 30, 1) == 1333333);
 		static_assert(FixedStep::videoBudget(10000000, 60, 1) == 1333333);
 		static_assert(FixedStep::videoBudget(10000000, 15, 1) == 2333333);
@@ -456,7 +477,7 @@ void run()
 							   f->rect.at(f->mask, x + 328, 360) < 128;
 				};
 			});
-			play("timing.zip", true, stop ? 3 : 0, stop ? 0 : 10, 1280);
+			play("timing.bactgame", true, stop ? 3 : 0, stop ? 0 : 10, 1280);
 			graphics([&] {
 				auto sounds = game->sound.published.load() - initial;
 				blog(LOG_INFO, "ACT timing age=%u worker=%u synthetic=%d offset=%d sounds=%llu", age,
@@ -506,19 +527,24 @@ void run()
 			board.stop();
 			check(!board.mix(&ts, &out, 1, 48000), "discard stopped audio");
 		}
-		graphics([&] {
-			std::promise<std::unique_ptr<Client>> pending;
-			game->loading = pending.get_future();
-			game->stage = Game::Stage::Loading;
-			game->status = 5;
-			auto data = obs_data_create();
-			for (auto file : {"broken.zip", "solo.zip"}) {
-				obs_data_set_string(data, "package", (dir / file).u8string().c_str());
-				game->assign(data);
-			}
-			obs_data_release(data);
-			pending.set_value(nullptr);
-		});
+		auto queueDuringLoad = [&](const char *last) {
+			graphics([&] {
+				std::promise<std::unique_ptr<Client>> pending;
+				game->loading = pending.get_future();
+				game->stage = Game::Stage::Loading;
+				game->status = 5;
+				auto data = obs_data_create();
+				for (auto file : {"video.bactgame", last}) {
+					obs_data_set_string(data, "package", (dir / file).u8string().c_str());
+					game->assign(data);
+				}
+				obs_data_release(data);
+				pending.set_value(nullptr);
+			});
+		};
+		queueDuringLoad("solo.zip");
+		check(waitStatus(7), "reject ZIP selected during loading");
+		queueDuringLoad("solo.bactgame");
 		check(waitStatus(1) && obs_source_get_width(source) == 640, "latest queued package");
 		graphics([&] { game->maxJs = game->maxDraw = game->maxPrepare = game->drew = 0; });
 		{
@@ -533,7 +559,7 @@ void run()
 				fixture->x = 208;
 			});
 			auto data = obs_data_create();
-			obs_data_set_string(data, "package", (dir / "player.zip").u8string().c_str());
+			obs_data_set_string(data, "package", (dir / "player.bactgame").u8string().c_str());
 			obs_data_set_string(data, "input", obs_source_get_uuid(sceneSource));
 			obs_source_update(source, data);
 			obs_data_release(data);
@@ -673,7 +699,7 @@ void run()
 					++stats.nonzero;
 			}
 		};
-		for (auto file : {"media.zip", "double.zip"}) {
+		for (auto file : {"media.bactgame", "double.bactgame"}) {
 			auto config = obs_data_create();
 			obs_data_set_string(config, "package", (dir / file).u8string().c_str());
 			obs_source_update(source, config);
@@ -689,7 +715,7 @@ void run()
 			Sleep(400);
 			obs_remove_raw_audio_callback(0, collect, &stats);
 			blog(LOG_INFO, "ACT audio %s peak=%f nonzero=%u", file, stats.peak, stats.nonzero);
-			float peak = std::string(file) == "media.zip" ? 6000.f / 32768 : 12000.f / 32768;
+			float peak = std::string(file) == "media.bactgame" ? 6000.f / 32768 : 12000.f / 32768;
 			check(std::abs(stats.peak - peak) < .0001f && stats.nonzero == 4600, file);
 		}
 	} else if (extra) {

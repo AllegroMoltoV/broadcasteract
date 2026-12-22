@@ -62,7 +62,7 @@ bool obs_module_load(void)
 	};
 	i.get_properties = [](void *data) {
 		auto p = obs_properties_create();
-		obs_properties_add_path(p, "package", TR("Package"), OBS_PATH_FILE, "ZIP (*.zip)", nullptr);
+		obs_properties_add_path(p, "package", TR("Package"), OBS_PATH_FILE, "Broadcasteract (*.bactgame)", nullptr);
 		std::string id, audioId;
 		bool manual = false;
 		const char *state = "Stopped";
@@ -73,7 +73,7 @@ bool obs_module_load(void)
 			audioId = g->audioId;
 			manual = g->manual;
 			const char *labels[] = {"Stopped", "Ready",   "Playing", "RuntimeError",
-						"Missing", "Loading", "Choose"};
+						"Missing", "Loading", "Choose", "WrongExtension"};
 			state = g->unsupported ? "Unsupported" : g->loadError ? "LoadError" : labels[g->status.load()];
 		}
 		obs_properties_add_text(p, "status", TR(state), OBS_TEXT_INFO);

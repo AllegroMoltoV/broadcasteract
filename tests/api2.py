@@ -26,7 +26,7 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
     if render is not None:
         script += "function render(){" + render + "}"
     with tempfile.TemporaryDirectory(dir=build) as directory:
-        path = Path(directory) / 'test.zip'
+        path = Path(directory) / 'test.bactgame'
         with zipfile.ZipFile(path, 'w') as z:
             z.writestr('manifest.json', json.dumps(dict(name=name, version="1", author="AllegroMoltoV",
                        apiVersion=version, width=1280, height=720, inputs=bindings)))

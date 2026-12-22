@@ -50,10 +50,10 @@ Set-Content -LiteralPath "$config/basic/scenes/Probe.json" -Encoding utf8NoBom -
 $env:ACT_PROBE_DIR=(Resolve-Path $Output).Path
 $env:ACT_DODGE=if ($Dodge) {'1'} else {$null}
 if($Dodge){
- Copy-Item -LiteralPath $Dodge -Destination "$Output/dodge.zip"
- $hash = (Get-FileHash -LiteralPath "$Output/dodge.zip").Hash
+ Copy-Item -LiteralPath $Dodge -Destination "$Output/dodge.bactgame"
+ $hash = (Get-FileHash -LiteralPath "$Output/dodge.bactgame").Hash
  Write-Output "Dodge It! copy SHA256=$hash"
- if ($hash -ne (Get-FileHash -LiteralPath $Dodge).Hash) { throw 'Game ZIP copy mismatch' }
+ if ($hash -ne (Get-FileHash -LiteralPath $Dodge).Hash) { throw 'Game Package copy mismatch' }
  Copy-Item "$build/broadcasteract-worker.exe" "$plugin/broadcasteract-worker.exe"
 }
 $env:ACT_PACKAGES=if ($Packages) {'1'} else {$null}
@@ -75,6 +75,7 @@ if ($Packages) {
   Set-Content "$Output/main.js" "let n=0;function start(){} function update(dt){if(dt!==1/30 || $verify)throw 1;if(++n===5)game.end()} function render(){} function stop(){if(n!==5)throw 2}" -Encoding utf8NoBom
   if ($name -eq 'loop') { Set-Content "$Output/main.js" 'function start(){} function update(dt){} function render(){} function stop(){}' -Encoding utf8NoBom }
   Compress-Archive -LiteralPath "$Output/manifest.json","$Output/main.js" -DestinationPath "$Output/$name.zip" -Force
+  Move-Item -LiteralPath "$Output/$name.zip" -Destination "$Output/$name.bactgame" -Force
  }
 }
 $env:ACT_EXTENDED=if ($Extended) {'1'} else {$null}
@@ -123,7 +124,7 @@ try {
     }
     $lines = @(Read-ProbeLog)
     $lines -match 'ACT |Running as administrator|services\.json|Windows Version:|Loading up D3D11|rendering lag|D3D11 loaded|frames per second|fps:|Number of memory leaks|broadcasteract|Exception|failed to load'
-    if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.zip")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
+    if(($Dodge -and !($lines -match "ACT PASS lost")) -or ($Packages -and !($lines -match "ACT PASS video.bactgame")) -or (($Worker -or $Extended) -and !($lines -match 'ACT PASS worker matched')) -or $p.ExitCode -or !($lines -match "ACT complete") -or ($lines -match "ACT FAIL") -or !($lines -match "fps:\s+$Fps/1")){throw "Probe failed exit $($p.ExitCode)"}
 } catch {
     $failure = $_
     try {

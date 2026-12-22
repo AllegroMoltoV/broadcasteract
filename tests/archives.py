@@ -32,13 +32,13 @@ with zipfile.ZipFile(dist / 'broadcasteract-windows-x64.zip') as archive:
                 assert posixpath.normpath(path) in names, (name, link)
     print('Plugin ZIP verified:', len(names), 'files')
 
-with zipfile.ZipFile(dist / 'Dodge-It.zip') as archive:
+with zipfile.ZipFile(dist / 'Dodge-It.bactgame') as archive:
     assert archive.testzip() is None
     assert archive.comment == Path('LICENSE').read_bytes()
     assert json.loads(archive.read('manifest.json'))['apiVersion'] == 3
     for name in ('manifest.json', 'main.js'):
         assert archive.read(name) == (Path('samples/dodge-it') / name).read_bytes()
-    print('Game ZIP verified:', len(archive.namelist()), 'files')
+    print('Game Package verified:', len(archive.namelist()), 'files')
 
 
 def check_manual(game, images, sounds):
@@ -48,7 +48,7 @@ def check_manual(game, images, sounds):
         assets = sorted((sample / directory).glob(suffix))
         assert len(assets) == count
         expected.extend(path.relative_to(sample).as_posix() for path in assets)
-    with zipfile.ZipFile(dist / f'{game}-It.zip') as archive:
+    with zipfile.ZipFile(dist / f'{game}-It.bactgame') as archive:
         assert archive.namelist() == expected
         assert archive.comment == Path('LICENSE').read_bytes()
         manifest = json.loads(archive.read('manifest.json'))

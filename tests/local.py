@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Run a game ZIP twice in a fresh Windows portable OBS directory."""
+"""Run a game package twice in a fresh Windows portable OBS directory."""
 import argparse
 import json
 import math
@@ -15,10 +15,12 @@ import installed
 
 
 def manifest(game):
+    if game.suffix.lower() != ".bactgame":
+        raise ValueError("Select a .bactgame file.")
     # Match packageCapacity in src/session.hpp before reading untrusted ZIP data.
     capacity = 1024 * 1024
     if game.stat().st_size >= capacity:
-        raise ValueError("Game ZIP must be smaller than 1 MiB")
+        raise ValueError("Game Package must be smaller than 1 MiB")
     with ZipFile(game) as archive:
         if archive.namelist().count("manifest.json") != 1 or "main.js" not in archive.namelist():
             raise ValueError("Expected manifest.json and main.js at the root")
@@ -165,7 +167,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--obs", type=Path, required=True, help="unused portable OBS root")
-    parser.add_argument("--game", type=Path, required=True, help="API version 3 game ZIP")
+    parser.add_argument("--game", type=Path, required=True, help="API version 3 game package")
     parser.add_argument("--png", type=Path, help="transparent video input")
     parser.add_argument("--tone-at", type=float, help="unmute tests/tone.aac for one second at this offset")
     parser.add_argument("--wait-end", type=float, metavar="SECONDS", help="capture until natural end per run")
