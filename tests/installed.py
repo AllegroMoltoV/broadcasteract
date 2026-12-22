@@ -359,8 +359,8 @@ def check(exe, config, work, game, args=(), *, motion_case=None):
         raise RuntimeError("Refusing to modify an existing OBS profile")
     if work.exists() and any(work.iterdir()):
         raise RuntimeError("Refusing to reuse an OBS test directory")
-    balance = game.name == "Balance-It.zip"
-    spin = game.name == "Spin-It.zip"
+    balance = game.name == "Balance-It.bactgame"
+    spin = game.name == "Spin-It.bactgame"
     prepare(config, work, game, balance, spin, motion_case)
     run_obs(exe, config, work, args, play_spin if spin else play_balance if balance else play,
             natural_end=spin or balance)
@@ -393,5 +393,5 @@ if __name__ == "__main__":
     game = "dodge" if motion else case
     check(Path(os.environ["ProgramFiles"]) / "obs-studio/bin/64bit/obs64.exe",
           Path(os.environ["APPDATA"]) / "obs-studio", ROOT / ".tmp/installed",
-          ROOT / ".tmp/dist" / {"spin": "Spin-It.zip", "balance": "Balance-It.zip", "dodge": "Dodge-It.zip"}[game],
+          ROOT / ".tmp/dist" / {"spin": "Spin-It.bactgame", "balance": "Balance-It.bactgame", "dodge": "Dodge-It.bactgame"}[game],
           motion_case=motion)

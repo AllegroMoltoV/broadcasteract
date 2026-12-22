@@ -1,14 +1,16 @@
 # Broadcasteract の設計資料
 
-Broadcasteract は OBS Studio の映像と音量をゲーム入力に使う独立プラグインである。ゲーム制作者が JavaScript で動作を記述する。配信者がゲームZIPを選び、映像入力が必要なゲームに入力ソースを割り当てる。
+Broadcasteract は OBS Studio の映像と音量をゲーム入力に使う独立プラグインである。ゲーム制作者が JavaScript で動作を記述する。配信者がゲームパッケージを選び、映像入力が必要なゲームに入力ソースを割り当てる。
 
-[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md) · [自作のゲームZIPを専用OBSで試す](how-to/local.md)
+[導入と遊び方](how-to/play.md) · [最初のゲームを作る](tutorial/first-game.md) · [自作のゲームパッケージを専用OBSで試す](how-to/local.md)
 
 [API版3 の物理演算・音声入力・描画変換](reference/api2.md) · [物理・音声・座標変換の最小例](tutorial/api2.md)
 
-## 対応するゲームZIP
+[自作ゲームを配布する](how-to/distribute.md) · [配布されたゲームを遊ぶ](how-to/play.md#配布されたゲームを遊ぶ) · [既存ゲームの移行](how-to/play.md#既存ゲームの移行)
 
-v0.3.2 で使えるゲームZIPは API版3 に限る。旧ゲームZIPを使う場合は本体 v0.2.2 を使用する。ゲーム制作者向けに [移行手順](reference/game.md#旧ゲームzipの移行) を示す。
+## 対応するゲームパッケージ
+
+v0.4.0 で使えるゲームパッケージは API版3 に限る。API 版 1・2 のゲームをそのまま使う場合は本体 v0.2.2 を使用する。ゲーム制作者向けに [移行手順](reference/game.md#api-版-12-からの移行) を示す。
 
 公式 3 作品のうち、Dodge It! で映像入力の自動表示と回避判定、Balance It! で手動表示と物理演算、Spin It! で音量と動きの組み合わせを試せる。
 
@@ -17,9 +19,9 @@ v0.3.2 で使えるゲームZIPは API版3 に限る。旧ゲームZIPを使う�
 | 調べる内容 | 文書 |
 | --- | --- |
 | 日英の表記、入力と配置、時刻の区別 | [用語集](reference/term.md) |
-| v0.3.2 で守る動作と品質目標 | [ゲーム更新と描画の保証範囲](reference/runtime.md) |
+| v0.4.0 で守る動作と品質目標 | [ゲーム更新と描画の保証範囲](reference/runtime.md) |
 | 利用場面、対象範囲と合格条件 | [v0 の要件](reference/requirements.md) |
-| ZIP の構成、座標、JavaScript の呼び出し | [ゲームZIPと API](reference/game.md) |
+| ゲームパッケージの構成、座標、JavaScript の呼び出し | [ゲームパッケージと API](reference/game.md) |
 
 ## 設計判断
 

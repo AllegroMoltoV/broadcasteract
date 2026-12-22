@@ -52,7 +52,7 @@ The game creator defines `player` as the input ID. The broadcaster selects an in
 
 ### Share a game
 
-Define the game name and inputs in the manifest, `manifest.json`, and write the game logic in `main.js`. Package both files with your images and sound effects in a game ZIP. Broadcasters can switch games by selecting a file under `Game ZIP` in OBS.
+Create a ZIP archive with `manifest.json` and `main.js` at the root. Include any images and sound effects, then change the extension from `.zip` to `.bactgame`. [Test your game](docs/how-to/local.md) · [Prepare a download and instructions](docs/how-to/distribute.md)
 
 ### Sample game — Dodge It!
 
@@ -88,30 +88,30 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 ### Play with your avatar
 
-Download the plugin ZIP and the game ZIP for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/broadcasteract-windows-x64.zip)
-- [Dodge It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Dodge-It.zip)
-- [Balance It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Balance-It.zip)
-- [Spin It! game ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Spin-It.zip)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/broadcasteract-windows-x64.zip)
+- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Dodge-It.bactgame)
+- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Balance-It.bactgame)
+- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Spin-It.bactgame)
 
 <details>
-<summary>Verify the downloaded ZIP files (optional)</summary>
+<summary>Verify the downloaded files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.3.2` in this repository. In the download folder, run the command for each ZIP you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.4.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
 ```
 
 </details>
 
-1. Close OBS Studio on Windows and extract the Broadcasteract plugin ZIP. Place the `broadcasteract` folder in `C:\ProgramData\obs-studio\plugins`. Keep the selected game ZIP intact.
+1. Close OBS Studio on Windows and extract the Broadcasteract plugin ZIP. Place the `broadcasteract` folder in `C:\ProgramData\obs-studio\plugins`. Keep the selected game package intact.
 2. Open OBS Studio. In a scene named Avatar, add only your avatar on a transparent background. For Dodge It!, position the face between 25% and 45% of the way down the frame, excluding the lower edge. For Balance It! and Spin It!, frame the upper body with a little space above the head. Check that the head moves left and right in Avatar.
-3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. Under `Game ZIP`, select `Dodge-It.zip`, `Balance-It.zip` or `Spin-It.zip`. Fit the game source to the screen. Place any background below Dodge It! in Play. Balance It! and Spin It! draw their own backgrounds.
+3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. Under `Game Package`, select `Dodge-It.bactgame`, `Balance-It.bactgame` or `Spin-It.bactgame`. Fit the game source to the screen. Place any background below Dodge It! in Play. Balance It! and Spin It! draw their own backgrounds.
 4. Under `Video input player`, choose the Avatar scene as the input source. Selecting the scene preserves the position and scale from step 2.
 5. For Spin It!, choose your existing OBS microphone source under `Audio input mic`. The microphone setting in VRM Actor controls lip tracking. The game uses the volume of the OBS source.
 6. In Play, click `Start game`. Balance It! and Spin It! use manual display, so the avatar appears only during play. In Spin It!, check the framing in `PILOT CAM`. If you see `ALPHA ?` or `CHECK AVATAR`, remove any background, captions or borders from Avatar and enlarge the upper body.
@@ -142,9 +142,11 @@ You may use the gameplay GIFs on this page commercially and redistribute them wi
 
 ### Release notes
 
-v0.3.1 fixed a startup failure that could occur when multiple OBS instances started games at the same time. If you use v0.3.0, update only the plugin. Your API version 3 game ZIPs still work. For unmodified API version 1 or 2 games, use [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2).
+Starting with v0.4.0, select a `.bactgame` file in OBS. For an API version 3 game ZIP, keep the original, change the copy's extension from `.zip` to `.bactgame` and select it again in the existing source. [Migration instructions](docs/how-to/play.md#既存ゲームの移行) · [v0.3.2 downloads](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.2)
 
-[Testing your own game](docs/how-to/local.md) · [Troubleshooting startup errors](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [Estimating asset sizes](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [Migration guide for API versions 1 and 2](docs/reference/game.md#旧ゲームzipの移行)
+For unmodified API version 1 or 2 games, use [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2).
+
+[Testing your own game](docs/how-to/local.md) · [Troubleshooting startup errors](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [Estimating asset sizes](docs/reference/game.md#ゲームパッケージと素材の容量を見積もる) · [Migration guide for API versions 1 and 2](docs/reference/game.md#api-版-12-からの移行)
 
 ### Test environment
 
@@ -196,7 +198,7 @@ function stop() {}
 
 ### ゲームを配布する
 
-ゲームの名前と入力をマニフェスト `manifest.json` に、ゲームの動作を `main.js` に記述します。この 2 ファイルを画像や効果音と一緒にゲームZIPにまとめて配布します。配信者は OBS の「ゲームZIP」でファイルを選んでゲームを切り替えられます。
+`manifest.json` と `main.js` が直下に来るように、使用する画像や効果音と一緒に ZIP にまとめます。拡張子を `.zip` から `.bactgame` に変更します。[自作ゲームを試す](docs/how-to/local.md) · [配布物と案内文を用意する](docs/how-to/distribute.md)
 
 ### サンプルゲーム「Dodge It!」
 
@@ -232,30 +234,30 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 ### 自分のアバターで遊ぶ
 
-本体ZIPと遊びたいゲームのZIPをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Dodge-It.zip)
-- [Balance It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Balance-It.zip)
-- [Spin It! のゲームZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.3.2/Spin-It.zip)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Dodge-It.bactgame)
+- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Balance-It.bactgame)
+- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Spin-It.bactgame)
 
 <details>
-<summary>ダウンロードしたZIPの来歴を確認する（任意）</summary>
+<summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたZIPの作成元をこのリポジトリの`v0.3.2`と照合できます。展開前に保存先のフォルダーで、取得したZIPに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.4.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Dodge-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Balance-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
-gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.3.2
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
 ```
 
 </details>
 
-1. Windows 版の OBS Studio を終了し、Broadcasteract の本体ZIPを展開します。中の `broadcasteract` フォルダーを `C:\ProgramData\obs-studio\plugins` に置きます。ゲームZIPは展開せずに保存します。
+1. Windows 版の OBS Studio を終了し、Broadcasteract の本体ZIPを展開します。中の `broadcasteract` フォルダーを `C:\ProgramData\obs-studio\plugins` に置きます。ゲームパッケージは展開せずに保存します。
 2. OBS Studioを起動し、「アバター用」シーンに背景が透明なアバターだけを置きます。Dodge It! では画面の上から25%以上45%未満の範囲に顔を合わせます。Balance It! と Spin It! では頭上に少し余白を残し、上半身を大きく映します。「アバター用」で頭が左右に動くことを確認します。
-3. 別の「プレイ用」シーンで「ソース」の「＋」からゲームソース「Broadcasteract」を追加します。プロパティの「ゲームZIP」で`Dodge-It.zip`、`Balance-It.zip`、`Spin-It.zip`のいずれかを選び、ゲームソースを画面に合わせます。Dodge It! の背景を使う場合は「プレイ用」でゲームソースの下に置きます。Balance It! と Spin It! ではゲームが背景を描きます。
+3. 別の「プレイ用」シーンで「ソース」の「＋」からゲームソース「Broadcasteract」を追加します。プロパティの「ゲームパッケージ」で`Dodge-It.bactgame`、`Balance-It.bactgame`、`Spin-It.bactgame`のいずれかを選び、ゲームソースを画面に合わせます。Dodge It! の背景を使う場合は「プレイ用」でゲームソースの下に置きます。Balance It! と Spin It! ではゲームが背景を描きます。
 4. 「映像入力 player」で「アバター用」シーンを入力ソースに指定します。シーンを指定すると、手順 2 で調整した位置と大きさが反映されます。
 5. Spin It! では「音声入力 mic」でOBSで使用中のマイク音源を選びます。VRM Actorのマイク設定は口の追跡用です。ゲームはOBSの音源の音量を使います。
 6. 「プレイ用」で「ゲーム開始」を押します。Balance It! と Spin It! は手動表示のため、プレイ中だけアバターが見えます。Spin It! では`PILOT CAM`で構図を確認します。`ALPHA ?`や`CHECK AVATAR`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
@@ -286,9 +288,11 @@ gh attestation verify "Spin-It.zip" --repo AllegroMoltoV/broadcasteract --source
 
 ### 更新情報
 
-複数の OBS から同時にゲームを開始すると、一部のゲームが起動しない問題を v0.3.1 で修正しました。v0.3.0 をお使いの場合は本体だけを更新してください。API版3のゲームZIPを引き続き使えます。API版1・2のゲームをそのまま遊ぶ場合は [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2) を使用してください。
+v0.4.0 から OBS で選ぶファイルは `.bactgame` です。API 版 3 のゲーム ZIP を使う場合は、原本を残し、コピーの拡張子を `.zip` から `.bactgame` に変更して既存のソースで選び直します。[移行手順](docs/how-to/play.md#既存ゲームの移行) · [v0.3.2 の配布物](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.3.2)
 
-[自作ゲームの試験](docs/how-to/local.md) · [ゲーム実行時のトラブルシューティング](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [素材の容量の見積もり](docs/reference/game.md#ゲームzipと素材の容量を見積もる) · [API版1・2 からの移行手順](docs/reference/game.md#旧ゲームzipの移行)
+API 版 1・2 のゲームをそのまま遊ぶ場合は [v0.2.2](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.2.2) を使用してください。
+
+[自作ゲームの試験](docs/how-to/local.md) · [ゲーム実行時のトラブルシューティング](docs/tutorial/first-game.md#ゲームの実行に失敗したとき) · [素材の容量の見積もり](docs/reference/game.md#ゲームパッケージと素材の容量を見積もる) · [API版1・2 からの移行手順](docs/reference/game.md#api-版-12-からの移行)
 
 ### 動作確認環境
 

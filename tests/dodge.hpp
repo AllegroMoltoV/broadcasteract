@@ -84,7 +84,7 @@ void dodgeTests(obs_source_t *source, obs_source_t *input, std::ostream &trace)
 			};
 		});
 		auto settings = obs_data_create();
-		obs_data_set_string(settings, "package", (dir / "dodge.zip").u8string().c_str());
+		obs_data_set_string(settings, "package", (dir / "dodge.bactgame").u8string().c_str());
 		obs_data_set_string(settings, "input", obs_source_get_uuid(input));
 		obs_source_update(source, settings);
 		obs_data_release(settings);

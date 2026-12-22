@@ -249,13 +249,13 @@ struct Game {
 		try {
 			std::ifstream in(std::filesystem::u8path(file), std::ios::binary | std::ios::ate);
 			if (!in || in.tellg() <= 0 || in.tellg() >= std::streamoff(packageCapacity)) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu cannot open game ZIP or invalid size", gen);
+				blog(LOG_WARNING, "Broadcasteract session=%llu cannot open game package or invalid size", gen);
 				return {};
 			}
 			std::string bytes(size_t(in.tellg()), '\0');
 			in.seekg(0);
 			if (!in.read(bytes.data(), bytes.size())) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu game ZIP read failed", gen);
+				blog(LOG_WARNING, "Broadcasteract session=%llu game package read failed", gen);
 				return {};
 			}
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
@@ -660,6 +660,12 @@ struct Game {
 				return;
 			}
 			++session;
+			// Saved settings and hotkeys bypass the file picker.
+			const auto dot = path.find_last_of('.');
+			if (dot == std::string::npos || _stricmp(path.c_str() + dot, ".bactgame") != 0) {
+				publish(7);
+				return;
+			}
 			stage = Stage::Loading;
 			publish(5);
 			loading = std::async(std::launch::async, launch, path,

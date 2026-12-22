@@ -11,7 +11,7 @@ foreach ($variant in 'plain','probe') {
     cmake --build "$root/$variant" --config Release --parallel
 }
 ctest --test-dir "$root/probe" -C Release --output-on-failure --no-tests=error
-& $Python samples/dodge-it/build.py "$root/dist/Dodge-It.zip"
-& $Python samples/balance-it/build.py "$root/dist/Balance-It.zip"
-& $Python samples/spin-it/build.py "$root/dist/Spin-It.zip"
+& $Python samples/dodge-it/build.py "$root/dist/Dodge-It.bactgame"
+& $Python samples/balance-it/build.py "$root/dist/Balance-It.bactgame"
+& $Python samples/spin-it/build.py "$root/dist/Spin-It.bactgame"
 & $Python scripts/package.py "$root/plain" "$root/dist/broadcasteract-windows-x64.zip"

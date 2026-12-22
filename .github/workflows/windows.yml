@@ -34,15 +34,17 @@ jobs:
         run: |
           $version = Get-Content .tmp/ci/plain/CMakeCache.txt | Where-Object { $_ -match '^CMAKE_PROJECT_VERSION:STATIC=' }
           if (!$version -or $env:GITHUB_REF_NAME -cne "v$($version.Split('=')[1])") { throw 'Version mismatch' }
-      - name: Record checksums for all four ZIPs
-        run: Get-FileHash .tmp/ci/dist/*.zip | Format-List Hash,Path
+      - name: Record checksums for the plugin and three games
+        run: Get-FileHash -Path .tmp/ci/dist/broadcasteract-windows-x64.zip,.tmp/ci/dist/*-It.bactgame | Format-List Hash,Path
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: windows-x64
-          path: .tmp/ci/dist/*.zip
+          path: |
+            .tmp/ci/dist/broadcasteract-windows-x64.zip
+            .tmp/ci/dist/*-It.bactgame
           if-no-files-found: error
-      - name: Check the game ZIP in the isolated worker
-        run: ./.tmp/ci/probe/Release/worker-test.exe (Resolve-Path .tmp/ci/probe/Release/broadcasteract-worker.exe).Path .tmp/ci/dist/Dodge-It.zip
+      - name: Check the game package in the isolated worker
+        run: ./.tmp/ci/probe/Release/worker-test.exe (Resolve-Path .tmp/ci/probe/Release/broadcasteract-worker.exe).Path .tmp/ci/dist/Dodge-It.bactgame
       - run: ./scripts/portable-obs.ps1 -Work .tmp/ci
       - name: Verify game output in portable OBS
         id: portable
@@ -51,7 +53,7 @@ jobs:
         run: |
           foreach ($fps in 30,60) {
             ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/packages-$fps" -Packages
-            ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/results-$fps" -Dodge .tmp/ci/dist/Dodge-It.zip
+            ./tests/portable.ps1 -Portable .tmp/ci/test-obs -BuildDir .tmp/ci/probe/Release -Fps $fps -Output ".tmp/ci/results-$fps" -Dodge .tmp/ci/dist/Dodge-It.bactgame
           }
 
       - name: Save failed portable probe diagnostics
@@ -121,9 +123,9 @@ jobs:
           create-storage-record: false
           subject-path: |
             broadcasteract-windows-x64.zip
-            Dodge-It.zip
-            Balance-It.zip
-            Spin-It.zip
+            Dodge-It.bactgame
+            Balance-It.bactgame
+            Spin-It.bactgame
 
   draft:
     needs: attest
@@ -141,7 +143,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(broadcasteract-windows-x64.zip Dodge-It.zip Balance-It.zip Spin-It.zip)
+          files=(broadcasteract-windows-x64.zip Dodge-It.bactgame Balance-It.bactgame Spin-It.bactgame)
           for file in "${files[@]}"; do
             gh attestation verify "$file" --repo "$GH_REPO" \
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
