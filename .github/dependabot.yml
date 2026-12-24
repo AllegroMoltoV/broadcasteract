@@ -1,6 +1,42 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      all:
+        applies-to: version-updates
+        patterns:
+          - '*'
+  - package-ecosystem: pip
+    directory: /samples/balance-it/tools
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      all:
+        applies-to: version-updates
+        patterns:
+          - '*'
+  - package-ecosystem: pip
+    directory: /samples/dodge-it
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      all:
+        applies-to: version-updates
+        patterns:
+          - '*'
+  - package-ecosystem: pip
+    directory: /samples/spin-it/tools
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      all:
+        applies-to: version-updates
+        patterns:
+          - '*'
