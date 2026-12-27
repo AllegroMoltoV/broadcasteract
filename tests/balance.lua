@@ -29,13 +29,13 @@ local function step(game, props, state)
     if (run == 0 and state == "Ready") or (run == 1 and state == "Stopped" and flag("result")) then
         position("left")
         run = run + 1
-        o.obs_property_button_clicked(o.obs_properties_get(props, "start"), game)
+        capture.command(game,"start")
         print("ACT installed start " .. run)
     elseif state == "Running" and not stopping then
         if run == 2 then
             if not flag("restarted") then mark("restarted") end
             if flag("stop") then
-                o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+                capture.command(game,"stop")
                 stopping = true
             end
         elseif flag("spill") then

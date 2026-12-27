@@ -4,16 +4,10 @@
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("broadcasteract", "en-US")
 #define TR(key) obs_module_text(key)
-template<act::Game::Command C> static bool button(obs_properties_t *, obs_property_t *, void *data)
-{
-	if (data)
-		static_cast<act::Game *>(data)->command = C;
-	return false;
-}
 template<act::Game::Command C> static void keypress(void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed)
 {
 	if (pressed)
-		static_cast<act::Game *>(data)->command = C;
+		static_cast<act::Game *>(data)->request(C==act::Game::Command::Start?"start":"stop");
 }
 namespace act {
 struct Choices {
@@ -52,6 +46,11 @@ bool obs_module_load(void)
 	i.create = [](obs_data_t *s, obs_source_t *source) -> void * {
 		auto g = new Game(source);
 		g->assign(s);
+		proc_handler_add(obs_source_get_proc_handler(source),"void broadcasteract_command(string action, out bool accepted)",
+			[](void *data,calldata_t *params) {
+				auto game=static_cast<Game *>(data);
+				calldata_set_bool(params,"accepted",game->request(calldata_string(params,"action")));
+			},g);
 		obs_hotkey_register_source(source, "broadcasteract.start", TR("Start"), keypress<Game::Command::Start>,
 					   g);
 		obs_hotkey_register_source(source, "broadcasteract.stop", TR("Stop"), keypress<Game::Command::Stop>, g);
@@ -96,9 +95,6 @@ bool obs_module_load(void)
 			Choices sources{choices, static_cast<Game *>(data)->owner, true};
 			obs_enum_sources(listInput, &sources);
 		}
-		obs_properties_add_button2(p, "start", TR("Start"), button<Game::Command::Start>, data);
-		obs_properties_add_button2(p, "stop", TR("Stop"), button<Game::Command::Stop>, data);
-		obs_properties_add_button2(p, "reload", TR("Reload"), button<Game::Command::Reload>, data);
 		return p;
 	};
 	i.update = [](void *g, obs_data_t *s) {
@@ -123,6 +119,7 @@ bool obs_module_load(void)
 		return static_cast<Game *>(data)->sound.mix(ts, out, channels, rate);
 	};
 	obs_register_source(&i);
+	installDock();
 #ifdef ACT_PROBE
 	installProbe();
 #endif

@@ -299,9 +299,7 @@ void run()
 			check(exact, "all alpha bytes with unaligned padded rows");
 		}
 		auto click = [&](const char *id) {
-			auto props = obs_source_properties(source);
-			obs_property_button_clicked(obs_properties_get(props, id), source);
-			obs_properties_destroy(props);
+			game->request(id);
 		};
 		auto play = [&](const char *name, bool bind, unsigned expected, unsigned count, unsigned width) {
 			auto settings = obs_data_create();
@@ -329,7 +327,7 @@ void run()
 				      name);
 			});
 		};
-		for (auto name : {"zip1048576.bactgame", "wide.bactgame",      "assets.bactgame",   "rate_low.bactgame",  "rate_high.bactgame",
+		for (auto name : {"zip8388608.bactgame", "wide.bactgame",      "assets.bactgame",   "rate_low.bactgame",  "rate_high.bactgame",
 				  "filename.bactgame",   "text.bactgame",      "coord.bactgame",    "font.bactgame",      "surface.bactgame",
 				  "heap.bactgame",       "stack.bactgame",     "id_over.bactgame",  "height.bactgame",    "width.bactgame",
 				  "pcm_over.bactgame",   "aggregate.bactgame", "absolute.bactgame", "collision.bactgame", "many.bactgame",
@@ -422,7 +420,7 @@ void run()
 		});
 		testApi3(game, source, input, (dir / "combined.bactgame").u8string(), check, graphics, click, waitStatus, trace);
 		graphics([&] { fixture->moving = true; });
-		play("zip1048575.bactgame", false, 0, 1, 1280);
+		play("zip8388607.bactgame", false, 0, 1, 1280);
 		play("edge.bactgame", false, 0, 2, 8192);
 		play("id_max.bactgame", true, 0, 2, 8192);
 		play("pixels.bactgame", false, 0, 1, 1280);
@@ -507,7 +505,8 @@ void run()
 		}
 		{
 			Soundboard board;
-			auto bank = std::make_unique<Bank>();
+			auto bank = std::make_unique<LocalBank>();
+			bank->data = std::make_unique<uint8_t[]>(4 * AUDIO_OUTPUT_FRAMES);
 			bank->items[0] = {Kind::Sound, 0, 4 * AUDIO_OUTPUT_FRAMES, 48000, 1};
 			Batch b{};
 			b.count = maxVoices;
@@ -517,7 +516,7 @@ void run()
 			b.count = 1;
 			check(!board.play(b, *bank) && board.published == maxVoices, "overflow before mix");
 			board.stop();
-			memset(bank->data, 32, 4 * AUDIO_OUTPUT_FRAMES);
+			memset(bank->data.get(), 32, 4 * AUDIO_OUTPUT_FRAMES);
 			float samples[AUDIO_OUTPUT_FRAMES]{};
 			audio_output_data out{};
 			out.data[0] = samples;

@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string]$Work, [string]$Python = 'python', [switch]$
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path $Work).Path
-$prefix = "$root/sdk;$root/obs-studio-33.0.3/.deps/obs-deps-2026-10-23-x64"
+$prefix = "$root/sdk;$root/obs-studio-33.0.3/.deps/obs-deps-2026-10-23-x64;$root/obs-studio-33.0.3/.deps/obs-deps-qt6-2026-10-23-x64"
 foreach ($variant in 'plain','probe') {
     $probe = if ($variant -eq 'probe') {'ON'} else {'OFF'}
     $trace = if ($TraceUpdates -and $variant -eq 'probe') {'ON'} else {'OFF'}

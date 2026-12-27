@@ -11,6 +11,16 @@ ffi.cdef[[
 local frontend = ffi.load("obs-frontend-api")
 local obs = ffi.load("obs")
 local capture = {}
+function capture.command(game,action)
+    local cd=o.calldata_create()
+    o.calldata_set_string(cd,"action",action)
+    local called=o.proc_handler_call(o.obs_source_get_proc_handler(game),"broadcasteract_command",cd)
+    local accepted=o.calldata_bool(cd,"accepted")
+    o.calldata_destroy(cd)
+    assert(called,"Missing game command")
+    return accepted
+end
+
 local pending, stopped = false, false
 local nextShot = 0
 local step
@@ -57,7 +67,7 @@ local function tick()
     if capture.flag("shutdown") then
         -- Bypass all game-specific actions, including automatic restarts.
         if state == "Running" then
-            o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+            capture.command(game,"stop")
         end
         -- The runner can detect a failure before the next Lua callback.
         -- Only Loading and Running can still transition into active play.

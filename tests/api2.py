@@ -61,6 +61,16 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
             raise RuntimeError((name, result.stdout, result.stderr))
 
 
+run("dock", """
+check(dock.event()===null);
+dock.show([{type:"text",label:"モード"}, {type:"button",id:"left",label:"左"},
+           {type:"meter",label:"level",value:.5}, {type:"slider",id:"s",label:"s",value:1},
+           {type:"checkbox",id:"t",label:"t",value:0}]);""",frames=2)
+run("dockDuplicate", "dock.show(Array(2).fill({type:'button',id:'x',label:'x'}));", fail=15)
+run("dockOverflow", "dock.show(Array(17).fill({type:'text',label:'-'}));", fail=15)
+run("dockValue", "dock.show([{type:'meter',label:'level',value:NaN}]);", fail=15)
+run("dockRender", "", render="dock.event();", fail=15)
+
 run("syntax", "", fail=14, prefix="const value = ;", diagnostic="eval SyntaxError main.js:1:15")
 run("reference", "", fail=14, prefix="const value = missingName;", diagnostic="eval ReferenceError main.js:1:15")
 run("multiline", "", fail=14, prefix="// 日本語\r\n\nconst value = missingName;", diagnostic="eval ReferenceError main.js:3:15")

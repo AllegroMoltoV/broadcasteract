@@ -108,9 +108,7 @@ void dodgeTests(obs_source_t *source, obs_source_t *input, std::ostream &trace)
 			}
 		};
 		obs_add_raw_audio_callback(0, nullptr, collect, &audio);
-		auto props = obs_source_properties(source);
-		obs_property_button_clicked(obs_properties_get(props, "start"), source);
-		obs_properties_destroy(props);
+		game->request("start");
 		bool done = false, removed = false;
 		for (int k = 0; k < 280 && !done; k++) {
 			Sleep(50);

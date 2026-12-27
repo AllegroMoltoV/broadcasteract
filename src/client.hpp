@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "process.hpp"
+#include "addon-files.hpp"
 #include "session.hpp"
 #include <cstring>
 #include <string>
@@ -45,7 +46,11 @@ class Client : private Process<Message> {
 public:
 	bool unsupported = false;
 	Reply result{};
-	std::unique_ptr<Bank> bank;
+	ControlEvent control{};
+	Archives archives;
+	Snapshot initial{};
+	SaveState saveState = SaveState::Disabled;
+	std::unique_ptr<LocalBank> bank;
 	using Process::start;
 	int64_t sentAt() const { return sent; }
 	int64_t pollStarted = 0;
@@ -114,14 +119,15 @@ public:
 		case ErrorKind::Plain: s = " Error"; break;
 		default: return {};
 		}
-		if (e.line && e.line <= packageCapacity + 1) {
+		if (e.line && e.line <= entryCapacity + 1) {
 			s += " main.js:" + std::to_string(e.line);
-			if (e.column && e.column <= packageCapacity + 1)
+			if (e.column && e.column <= entryCapacity + 1)
 				s += ":" + std::to_string(e.column);
 		}
 		return s;
 	}
 #ifdef ACT_PROBE
+	bool awaitingArchive() const { return InterlockedCompareExchange(&packet->transfer, 0, 0) == 1; }
 	SIZE_T peakBytes() const
 	{
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
@@ -139,9 +145,11 @@ public:
 		if (a == Action::Run) {
 			if (active || generation != run)
 				return false;
+			packet->initial = initial;
 		} else if (a == Action::Start || a == Action::Load) {
 			if (active || generation <= run || script.empty() || script.size() >= sizeof packet->script)
 				return false;
+			if (a == Action::Load) archives.serve(packet);
 			packet->length = static_cast<uint32_t>(script.size());
 			std::memcpy(packet->script, script.data(), script.size());
 			updates = 0;
@@ -155,11 +163,14 @@ public:
 #endif
 			packet->alpha = *mask;
 			packet->levels = levels;
+			packet->control = control;
+			control = {};
 			packet->rect = rect;
 		}
 #ifdef ACT_TRACE
 		collectTiming();
 #endif
+		packet->saveState = saveState;
 		packet->action = action = a;
 		packet->generation = run = generation;
 		packet->frame = pending = frame;
@@ -215,15 +226,21 @@ public:
 		    (!copy.w || !copy.h || copy.w > maxDimension || copy.h > maxDimension || copy.manual > 1 ||
 		     !memchr(copy.audioId, 0, sizeof copy.audioId) || !memchr(copy.id, 0, sizeof copy.id)))
 			return abortRun("metadata");
-		if (action == Action::Load) {
-			bank.reset(new Bank);
-			memcpy(bank.get(), &packet->bank, offsetof(Bank, data));
-			if (bank->used > mediaBytes)
-				return abortRun("size");
-			memcpy(bank->data, packet->bank.data, bank->used);
-			if (!bank->valid())
+		if (action == Action::Load || (action == Action::Update && copy.mediaChanged)) {
+			if (!bank)
+				bank.reset(new (std::nothrow) LocalBank);
+			if (!bank || !bank->copyFrom(packet->bank))
 				return abortRun("assets");
 		}
+		if (action == Action::Load && !memchr(copy.gameId, 0, sizeof copy.gameId))
+			return abortRun("game-id");
+		if (copy.save.length &&
+		    (action != Action::Update || copy.save.length > saveBytes ||
+		     memchr(copy.save.bytes, 0, copy.save.length) ||
+		     !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, copy.save.bytes, int(copy.save.length), nullptr, 0)))
+			return abortRun("save");
+		if (!copy.panel.valid() || (action != Action::Update && copy.panel.count))
+			return abortRun("dock");
 		if (!copy.batch.valid(bank.get()) || (action != Action::Update && copy.batch.count))
 			return abortRun("commands");
 		result = copy;

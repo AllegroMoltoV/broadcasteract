@@ -38,7 +38,7 @@ function render() {
 }
 function stop() {}
 """
-for name in ("media", "player", "broken", "exception", "tail", "double", "oversize", "duplicate", "traversal", "link", "absolute", "collision", "many", "voices", "timing", "limit", "aggregate"):
+for name in ("media", "player", "broken", "exception", "tail", "double", "oversize", "duplicate", "traversal", "link", "absolute", "collision", "below", "many", "exact", "voices", "timing", "limit", "aggregate"):
     with zipfile.ZipFile(dest / (name + ".bactgame"), "w", zipfile.ZIP_DEFLATED) as z:
         m = manifest.copy()
         if name in ("player", "timing"):
@@ -75,12 +75,12 @@ function update() {
     for (let i=0;i<8;i++) audio.play("tone.wav");
 }
 function render() {
-    for (let i=0;i<56;i++) draw.image("icon.png", i, 0, 64, 64);
+    for (let i=0;i<120;i++) draw.image("icon.png", i, 0, 64, 64);
 }
 function stop() {}
 """
         if name == "aggregate":
-            for i in range(9):
+            for i in range(17):
                 with io.BytesIO() as pcm:
                     with wave.open(pcm, "wb") as wav:
                         wav.setparams((1, 2, 48000, 0, "NONE", ""))
@@ -90,9 +90,9 @@ function stop() {}
             code = code.replace("frame = 0", "frame = 0; throw Error('test')")
         if name == "tail":
             code = code.replace('function render() {', 'function render() { draw.text("x", 0, 0, -1);')
-        if name == "many":
-            # 1 sound + 62 text commands + the original image and label = 65.
-            code = code.replace('function render() {', 'function render() { for(let i=0;i<62;i++) draw.text("1",0,0,16);')
+        if name in ("below","many","exact"):
+            # One sound, one image and the original label use three commands.
+            code = code.replace('function render() {', 'function render() { for(let i=0;i<COUNT;i++) draw.text("1",0,0,16);'.replace("COUNT",str({"below":127,"exact":128,"many":129}[name]-3)))
         if name == "voices":
             code = code.replace('audio.play("tone.wav");', 'for(let i=0;i<9;i++) audio.play("tone.wav");')
         if name == "double":
@@ -101,7 +101,7 @@ function stop() {}
         z.write(".soko-kun/logo.png", "images/icon.png")
         z.writestr("audio/tone.wav", buffer.getvalue())
         if name == "oversize":
-            z.writestr("images/huge.png", bytes(1024 * 1024 + 1))
+            z.writestr("images/huge.png", bytes(2 * 1024 * 1024 + 1))
         if name == "traversal":
             z.writestr("../main.js", code)
         if name == "absolute":
@@ -155,7 +155,7 @@ with zipfile.ZipFile(dest / "combined.bactgame", "w") as z:
     """)
 
 
-for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193, 1),
+for name, w, h in (("pixels_below", 8192, 1023), ("pixels", 8192, 1024), ("height", 8192, 1025), ("width", 8193, 1),
                    ("pcm", 0, 0), ("pcm_over", 0, 0)):
     with zipfile.ZipFile(dest / (name + ".bactgame"), "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(manifest))
@@ -166,7 +166,7 @@ for name, w, h in (("pixels", 8192, 256), ("height", 8192, 257), ("width", 8193,
             with io.BytesIO() as pcm:
                 with wave.open(pcm, "wb") as wav:
                     wav.setparams((1, 2, 48000, 0, "NONE", ""))
-                    wav.writeframes(bytes(1024 * 1024 - 44 + (2 if name == "pcm_over" else 0)))
+                    wav.writeframes(bytes(1024 * 1024 + (2 if name == "pcm_over" else 0)))
                 z.writestr("audio/long.wav", pcm.getvalue())
 
 
@@ -188,7 +188,7 @@ for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "tex
         z.writestr("manifest.json", json.dumps(spec))
         z.writestr("main.js", "let n=0;function start(){} function stop(){} function update(){if(n++)game.end()}"
                    + "function render(){" + statement + ";}")
-        for i in range(33 if case == "assets" else 32):
+        for i in range(65 if case == "assets" else 64):
             name = str(i).zfill(124 if case == "filename" else 123)
             rate = (7999 if case == "rate_low" else 8000) if i == 0 else (
                 192001 if case == "rate_high" else 192000)
@@ -199,12 +199,18 @@ for case in ("edge", "wide", "assets", "rate_low", "rate_high", "filename", "tex
                 z.writestr(f"audio/{name}.wav", pcm.getvalue())
 
 
-for size in (1048575, 1048576):
+for size in (8388607, 8388608):
     path = dest / f"zip{size}.bactgame"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("manifest.json", json.dumps(manifest))
         z.writestr("main.js", "function start(){} function stop(){} function update(){game.end()} function render(){}"
-                   + " " * 1048000)
+                   + " " * 1038000)
+        for i in range(7):
+            pcm = io.BytesIO()
+            with wave.open(pcm, "wb") as wav:
+                wav.setparams((1, 2, 48000, 0, "NONE", ""))
+                wav.writeframes(bytes(1048576))
+            z.writestr(f"audio/padding{i}.wav", pcm.getvalue())
     with zipfile.ZipFile(path, "a") as z:
         z.comment = b"x" * (size - path.stat().st_size)
     assert path.stat().st_size == size

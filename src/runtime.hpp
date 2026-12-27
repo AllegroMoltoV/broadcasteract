@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "fixed-step.hpp"
+#include "dock-js.hpp"
 #include "session.hpp"
 #include "eval-error.hpp"
 #include <vector>
 #include <quickjs.h>
 #include <memory>
 #include "physics.hpp"
+
 #include <cmath>
 #include <string>
 #include <chrono>
 #include <algorithm>
 
 namespace act {
+struct BundleAccess {
+	virtual unsigned acquire(const std::string &) = 0;
+	virtual std::string query(unsigned,bool) = 0;
+	virtual bool resolve(unsigned,unsigned,unsigned &) = 0;
+};
 class Runtime {
 	JSRuntime *rt = nullptr;
 	JSContext *ctx = nullptr;
@@ -116,9 +123,94 @@ public:
 			s->apiError = Failure::Physics;
 		return v;
 	}
+	const Snapshot *initial = nullptr;
+	Snapshot *snapshot = nullptr;
+	SaveState saveState = SaveState::Disabled;
+	static JSValue loadState(JSContext *c, JSValueConst, int, JSValueConst *)
+	{
+		auto saved = selfOf(c)->initial;
+		return saved && saved->length && saved->length <= saveBytes
+			? JS_NewStringLen(c, saved->bytes, saved->length) : JS_NULL;
+	}
+	static JSValue saveStatus(JSContext *c, JSValueConst, int, JSValueConst *)
+	{
+		switch (selfOf(c)->saveState) {
+		case SaveState::Ready: return JS_NewString(c, "ready");
+		case SaveState::Pending: return JS_NewString(c, "pending");
+		case SaveState::Saved: return JS_NewString(c, "saved");
+		case SaveState::Error: return JS_NewString(c, "error");
+		default: return JS_NewString(c, "disabled");
+		}
+	}
+	static JSValue saveStateText(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing)
+			return wrongPhase(c);
+		if (n != 1 || !JS_IsString(a[0]))
+			return JS_ThrowTypeError(c, "Expected a string");
+		if (!s->snapshot || s->saveState == SaveState::Disabled || s->saveState == SaveState::Error)
+			return JS_FALSE;
+		size_t size;
+		auto text = JS_ToCStringLen(c, &size, a[0]);
+		if (!text)
+			return JS_EXCEPTION;
+		bool valid = size && size <= saveBytes && !memchr(text, 0, size);
+		if (valid) {
+			memcpy(s->snapshot->bytes, text, size);
+			s->snapshot->length = uint32_t(size);
+			s->saveState = SaveState::Pending;
+		}
+		JS_FreeCString(c, text);
+		return valid ? JS_TRUE : JS_ThrowRangeError(c, "Invalid storage text");
+	}
 	bool manual = false;
 	std::string audioId;
+	std::string packages = "[]";
+	BundleAccess *bundles=nullptr;
+	static JSValue accessBundle(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto self=selfOf(c);
+		if(!self->mask || !self->bundles || n!=2 || (self->drawing && (!JS_IsBool(a[1]) || JS_ToBool(c,a[1])))) return wrongPhase(c);
+		if(JS_IsString(a[0]) && JS_IsString(a[1])) {
+			std::string key;
+			for(int i=0;i<2;i++) {
+				size_t len=0;
+				auto s=JS_ToCStringLen(c,&len,a[i]);
+				if(!s) return JS_EXCEPTION;
+				bool valid=len<64 && !memchr(s,0,len) && !memchr(s,':',len);
+				if(valid) key+=s;
+				JS_FreeCString(c,s);
+				if(!valid) return JS_NewInt32(c,0);
+				if(!i) key+=':';
+			}
+			return JS_NewUint32(c,self->bundles->acquire(key));
+		}
+		uint32_t id=0;
+		if(!JS_IsNumber(a[0]) || JS_ToUint32(c,&id,a[0])<0) return JS_ThrowTypeError(c,"Invalid lease");
+		auto result=self->bundles->query(id,JS_ToBool(c,a[1])==1);
+		return JS_ParseJSON(c,result.data(),result.size(),"bundle");
+	}
 	Levels levels{};
+	DockJS dock;
+	static JSValue showPanel(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing)
+			return wrongPhase(c);
+		if (n != 1 || !s->dock.show(c, a[0])) {
+			s->bad = true;
+			return JS_ThrowTypeError(c, "Invalid dock panel");
+		}
+		return JS_UNDEFINED;
+	}
+	static JSValue panelEvent(JSContext *c, JSValueConst, int, JSValueConst *)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing)
+			return wrongPhase(c);
+		return s->dock.take(c);
+	}
 	Failure apiError = Failure::None;
 	static JSValue readLevels(JSContext *c, JSValueConst, int, JSValueConst *)
 	{
@@ -135,7 +227,7 @@ public:
 		JS_SetPropertyStr(c, v, "rms", JS_NewFloat64(c, s->levels.rms));
 		return v;
 	}
-	Transform matrix{}, stack[maxOps];
+	Transform matrix{}, stack[transformDepth];
 	unsigned depth = 0, transforms = 0;
 	enum Change { Save, Restore, Translate, Rotate, Scale };
 	template <Change op> static JSValue change(JSContext *c, JSValueConst, int n, JSValueConst *a)
@@ -146,7 +238,7 @@ public:
 			s->bad = true;
 			return JS_ThrowRangeError(c, "Check draw arguments, transform limit and save/restore pairs");
 		};
-		if (!s->drawing || ++s->transforms > 4 * maxOps || n != (op == Rotate ? 1 : op <= Restore ? 0 : 2))
+		if (!s->drawing || ++s->transforms > transformOps || n != (op == Rotate ? 1 : op <= Restore ? 0 : 2))
 			return fail();
 		double v[2]{};
 		for (int i = 0; i < n; ++i)
@@ -157,7 +249,7 @@ public:
 		const auto t = m;
 		float x = float(v[0]), y = float(v[1]);
 		if constexpr (op == Save) {
-			if (s->depth >= maxOps)
+			if (s->depth >= transformDepth)
 				return fail();
 			s->stack[s->depth++] = m;
 		} else if constexpr (op == Restore) {
@@ -218,7 +310,12 @@ public:
 				s->apiError = Failure::Transform;
 				return fail();
 			}
+		} else if (K != Kind::Text && o.text[0]==':') {
+			unsigned handle=0,item=0;
+			if(!s->bundles || sscanf_s(o.text,":%u:%u",&handle,&item)!=2 ||
+			   !s->bundles->resolve(handle,item,o.id)) return fail();
 		} else if (K != Kind::Text) {
+			if(!len) return fail();
 			if (!s->names)
 				return fail();
 			auto it = std::find(s->names->begin(), s->names->end(), o.text);
@@ -306,7 +403,58 @@ public:
 			}
 			JS_SetPropertyStr(ctx, global, "draw", draw);
 			JS_SetPropertyStr(ctx, global, "audio", audio);
+			auto storage = JS_NewObject(ctx);
+			JS_SetPropertyStr(ctx, storage, "load", JS_NewCFunction(ctx, loadState, "load", 0));
+			JS_SetPropertyStr(ctx, storage, "save", JS_NewCFunction(ctx, saveStateText, "save", 1));
+			JS_SetPropertyStr(ctx, storage, "status", JS_NewCFunction(ctx, saveStatus, "status", 0));
+			JS_SetPropertyStr(ctx, global, "storage", storage);
+			auto panel = JS_NewObject(ctx);
+			JS_SetPropertyStr(ctx, panel, "show", JS_NewCFunction(ctx, showPanel, "show", 1));
+			JS_SetPropertyStr(ctx, panel, "event", JS_NewCFunction(ctx, panelEvent, "event", 0));
+			JS_SetPropertyStr(ctx, global, "dock", panel);
 			auto game = JS_NewObject(ctx);
+			static constexpr char wrapper[]=R"JS(
+		(native => ({acquire(pkg,key) {
+			if(typeof pkg!=="string" || typeof key!=="string") throw TypeError("Expected package and bundle IDs");
+			const id=native(pkg,key);
+			let r=id?{status:"loading"}:{status:"error",error:"unknown-or-full"};
+			function poll() {
+				if(r.status==="loading") r=native(id,false);
+				return r;
+			}
+			function ref(name) {
+				const i=poll().files?.indexOf(name);
+				if(i===undefined || i<0) throw RangeError("Unknown asset");
+				return ":"+id+":"+i;
+			}
+			return {
+				get status(){return poll().status},
+				get ready(){return poll().status==="ready"},
+				get error(){return poll().error},
+				get files(){return poll().files?.slice()},
+				get data(){return poll().data},
+				image:ref,sound:ref,
+				release(){if(id && r.status!=="released") native(id,true);r={status:"released"}}
+			};
+		}}))
+		)JS";
+			auto factory=JS_Eval(ctx,wrapper,sizeof(wrapper)-1,"assets.js",JS_EVAL_TYPE_GLOBAL);
+			auto native=JS_NewCFunction(ctx,accessBundle,"access",2);
+			auto assets=JS_Call(ctx,factory,JS_UNDEFINED,1,&native);
+			JS_FreeValue(ctx,native);
+			JS_FreeValue(ctx,factory);
+			if(JS_IsException(assets)) {
+				JS_FreeValue(ctx,game);
+				JS_FreeValue(ctx,global);
+				return false;
+			}
+			JS_SetPropertyStr(ctx,global,"assets",assets);
+			auto content = JS_ParseJSON(ctx, packages.c_str(), packages.size(), "packages");
+			if (JS_IsException(content) || JS_SetPropertyStr(ctx, game, "packages", content) < 0) {
+				JS_FreeValue(ctx, game);
+				JS_FreeValue(ctx, global);
+				return false;
+			}
 			JS_DefinePropertyValueStr(ctx, game, "width", JS_NewUint32(ctx, w), JS_PROP_ENUMERABLE);
 			JS_DefinePropertyValueStr(ctx, game, "height", JS_NewUint32(ctx, h), JS_PROP_ENUMERABLE);
 			JS_SetPropertyStr(ctx, game, "end", JS_NewCFunction(ctx, finish, "end", 0));
@@ -346,6 +494,8 @@ public:
 		if (physics)
 			physics->begin();
 		apiError = Failure::None;
+		dock.shown = false;
+		dock.panel.count = 0;
 		matrix = {};
 		depth = transforms = 0;
 		mask = &m;
