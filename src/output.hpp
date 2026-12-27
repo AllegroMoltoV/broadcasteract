@@ -34,7 +34,7 @@ struct Soundboard {
 				v.ticket.compare_exchange_strong(id, 0);
 		}
 	}
-	bool play(const Batch &batch, const Bank &bank)
+	bool play(const Batch &batch, const LocalBank &bank)
 	{
 		unsigned available = 0, requested = 0;
 		for (unsigned i = 0; i < batch.count; ++i)
@@ -54,7 +54,7 @@ struct Soundboard {
 		for (unsigned i = 0; i < requested; ++i) {
 			auto &samples = slots[i]->samples;
 			if (!samples)
-				samples.reset(new (std::nothrow) int16_t[packageCapacity / 2]);
+				samples.reset(new (std::nothrow) int16_t[pcmCapacity / sizeof(int16_t)]);
 			if (!samples)
 				return false;
 		}
@@ -67,7 +67,7 @@ struct Soundboard {
 				continue;
 			auto v = slots[index++];
 			auto a = bank.items[o.id];
-			memcpy(v->samples.get(), bank.data + a.offset, a.size);
+			memcpy(v->samples.get(), bank.data.get() + a.offset, a.size);
 			v->rate = a.w;
 			v->channels = a.h;
 			v->frames = a.size / (2 * a.h);
@@ -254,7 +254,7 @@ struct Overlay {
 #endif
 		return destination->texture ? "ok" : "upload";
 	}
-	bool prepare(const Batch &next, const Bank &b, Preparation &times)
+	bool prepare(const Batch &next, const LocalBank &b, Preparation &times)
 	{
 		count = 0;
 		for (unsigned i = 0; i < next.count; ++i) {
@@ -267,7 +267,7 @@ struct Overlay {
 				auto &image = images[o.id];
 				if (!image) {
 					auto a = b.items[o.id];
-					auto ptr = b.data + a.offset;
+					const uint8_t *ptr = b.data.get() + a.offset;
 #ifdef ACT_TRACE
 					const auto start = stamp();
 #endif

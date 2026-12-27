@@ -31,7 +31,7 @@ local function step(game, props, state)
         steer(0)
         run = run + 1
         started = nil
-        o.obs_property_button_clicked(o.obs_properties_get(props, "start"), game)
+        capture.command(game,"start")
         print("ACT installed start " .. run)
     elseif run == 1 and started and state == "Stopped" then
         tone(false)
@@ -53,7 +53,7 @@ local function step(game, props, state)
             if capture.flag("steer") then steer(-220) else steer(220) end
         end
         if run == 3 and capture.flag("stop") then
-            o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+            capture.command(game,"stop")
             run = 4
         elseif now - lastShot >= 0.19 and capture.take() then
             lastShot = now

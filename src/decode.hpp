@@ -5,7 +5,8 @@
 #include <wrl/client.h>
 #include <mmsystem.h>
 namespace act {
-inline bool png(std::string &src, Asset &a, Bank &b, ImageError &error)
+template<class Storage>
+inline bool png(std::string &src, Asset &a, Storage &b, ImageError &error)
 {
 	auto failed = [&](ImageStep step, HRESULT hr) {
 		if (FAILED(hr))
@@ -31,9 +32,10 @@ inline bool png(std::string &src, Asset &a, Bank &b, ImageError &error)
 	return !failed(ImageStep::Converter, factory->CreateFormatConverter(&pixels)) &&
 	       !failed(ImageStep::Format, pixels->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
 					    nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-	       !failed(ImageStep::Copy, pixels->CopyPixels(nullptr, 4 * a.w, a.size, b.data + b.used));
+	       !failed(ImageStep::Copy, pixels->CopyPixels(nullptr, 4 * a.w, a.size, b.destination(a.size)));
 }
-inline bool wav(std::string &src, Asset &a, Bank &b)
+template<class Storage>
+inline bool wav(std::string &src, Asset &a, Storage &b)
 {
 	MMIOINFO info{};
 	info.fccIOProc = FOURCC_MEM;
@@ -54,12 +56,12 @@ inline bool wav(std::string &src, Asset &a, Bank &b)
 	if (mmioDescend(file, &riff, nullptr, MMIO_FINDRIFF) || mmioDescend(file, &fmt, &riff, MMIO_FINDCHUNK) ||
 	    fmt.cksize < sizeof w || mmioRead(file, reinterpret_cast<char *>(&w), sizeof w) != sizeof w ||
 	    w.wf.wFormatTag != WAVE_FORMAT_PCM || w.wBitsPerSample != 16 || mmioAscend(file, &fmt, 0) ||
-	    mmioDescend(file, &pcm, &riff, MMIO_FINDCHUNK) || pcm.cksize > mediaBytes - b.used)
+	    mmioDescend(file, &pcm, &riff, MMIO_FINDCHUNK) || !pcm.cksize || pcm.cksize > pcmCapacity || pcm.cksize > mediaBytes - b.used)
 		return false;
 	a.kind = Kind::Sound;
 	a.w = w.wf.nSamplesPerSec;
 	a.h = w.wf.nChannels;
 	a.size = pcm.cksize;
-	return mmioRead(file, reinterpret_cast<char *>(b.data + b.used), LONG(a.size)) == LONG(a.size);
+	return mmioRead(file, reinterpret_cast<char *>(b.destination(a.size)), LONG(a.size)) == LONG(a.size);
 }
 } // namespace act

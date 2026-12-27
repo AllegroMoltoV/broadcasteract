@@ -90,21 +90,21 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/broadcasteract-windows-x64.zip)
-- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Dodge-It.bactgame)
-- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Balance-It.bactgame)
-- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Spin-It.bactgame)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/broadcasteract-windows-x64.zip)
+- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Dodge-It.bactgame)
+- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Balance-It.bactgame)
+- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Spin-It.bactgame)
 
 <details>
 <summary>Verify the downloaded files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.4.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.5.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
 ```
 
 </details>
@@ -114,7 +114,7 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 3. In a separate scene named Play, click `+` in `Sources` and add the `Broadcasteract` game source. Under `Game Package`, select `Dodge-It.bactgame`, `Balance-It.bactgame` or `Spin-It.bactgame`. Fit the game source to the screen. Place any background below Dodge It! in Play. Balance It! and Spin It! draw their own backgrounds.
 4. Under `Video input player`, choose the Avatar scene as the input source. Selecting the scene preserves the position and scale from step 2.
 5. For Spin It!, choose your existing OBS microphone source under `Audio input mic`. The microphone setting in VRM Actor controls lip tracking. The game uses the volume of the OBS source.
-6. In Play, click `Start game`. Balance It! and Spin It! use manual display, so the avatar appears only during play. In Spin It!, check the framing in `PILOT CAM`. If you see `ALPHA ?` or `CHECK AVATAR`, remove any background, captions or borders from Avatar and enlarge the upper body.
+6. Close Properties. In OBS, open Docks → Broadcasteract, select the game source in Play and click `Start game`. Balance It! and Spin It! use manual display, so the avatar appears only during play. In Spin It!, check the framing in `PILOT CAM`. If you see `ALPHA ?` or `CHECK AVATAR`, remove any background, captions or borders from Avatar and enlarge the upper body.
 7. On the Spin It! title screen, face forward and stay quiet for about 1.3 seconds during `HOLD STILL`. When `SAY “AH”` appears, say “ah” at your usual volume, then pause. Flight starts automatically after calibration.
 
 [Avatar setup and troubleshooting](docs/how-to/play.md)
@@ -236,21 +236,21 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Dodge-It.bactgame)
-- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Balance-It.bactgame)
-- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.4.0/Spin-It.bactgame)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Dodge-It.bactgame)
+- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Balance-It.bactgame)
+- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Spin-It.bactgame)
 
 <details>
 <summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.4.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.5.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.4.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
 ```
 
 </details>
@@ -260,7 +260,7 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 3. 別の「プレイ用」シーンで「ソース」の「＋」からゲームソース「Broadcasteract」を追加します。プロパティの「ゲームパッケージ」で`Dodge-It.bactgame`、`Balance-It.bactgame`、`Spin-It.bactgame`のいずれかを選び、ゲームソースを画面に合わせます。Dodge It! の背景を使う場合は「プレイ用」でゲームソースの下に置きます。Balance It! と Spin It! ではゲームが背景を描きます。
 4. 「映像入力 player」で「アバター用」シーンを入力ソースに指定します。シーンを指定すると、手順 2 で調整した位置と大きさが反映されます。
 5. Spin It! では「音声入力 mic」でOBSで使用中のマイク音源を選びます。VRM Actorのマイク設定は口の追跡用です。ゲームはOBSの音源の音量を使います。
-6. 「プレイ用」で「ゲーム開始」を押します。Balance It! と Spin It! は手動表示のため、プレイ中だけアバターが見えます。Spin It! では`PILOT CAM`で構図を確認します。`ALPHA ?`や`CHECK AVATAR`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
+6. プロパティを閉じ、OBSの「ドック」→「Broadcasteract」で「プレイ用」のゲームソースを選び、「ゲーム開始」を押します。Balance It! と Spin It! は手動表示のため、プレイ中だけアバターが見えます。Spin It! では`PILOT CAM`で構図を確認します。`ALPHA ?`や`CHECK AVATAR`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
 7. Spin It! のタイトル画面で`HOLD STILL`が出ている間は、正面を向いて約1.3秒間静かに待ちます。`SAY “AH”`が出たら普段の声で「あー」と言い、一度声を止めます。音量調整が終わると自動で飛行が始まります。
 
 [自分のアバターで遊ぶ手順とトラブルシューティング](docs/how-to/play.md)

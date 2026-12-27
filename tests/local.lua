@@ -38,7 +38,7 @@ local function start(game, props)
     if video and deadline > 0 then nextShot = math.min(nextShot, moves[run].at / 2) end
     if video then position(0) end
     log("start")
-    o.obs_property_button_clicked(o.obs_properties_get(props, "start"), game)
+    capture.command(game,"start")
 end
 
 local function finish()
@@ -70,7 +70,7 @@ local function step(game, props, state)
             if t >= deadline then
                 log("timeout")
                 timedOut, stopping = true, true
-                o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+                capture.command(game,"stop")
                 return
             end
             local move = moves[run]
@@ -100,7 +100,7 @@ local function step(game, props, state)
         elseif after and not capture.pending() and (toneAt < 0 or pulse == -1) then
             stopping = true
             log("stop")
-            o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+            capture.command(game,"stop")
         end
     elseif state == "Stopped" and run > 0 and not capture.pending() then
         if pulse and pulse >= 0 then

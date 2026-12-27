@@ -26,14 +26,14 @@ local function step(game, props, state)
     if (run == 0 and state == "Ready") or (run == 1 and stopping and state == "Stopped") then
         if run == 1 then position("left.png") end
         run, moved, stopping = run + 1, false, false
-        o.obs_property_button_clicked(o.obs_properties_get(props, "start"), game)
+        capture.command(game,"start")
         print("ACT installed start " .. run)
     elseif state == "Running" and not stopping then
         if run == 2 and not flag("restarted") then
             assert(io.open(script_path() .. "restarted", "w")):close()
         end
         if flag(run == 1 and "first-stop" or "stop") then
-            o.obs_property_button_clicked(o.obs_properties_get(props, "stop"), game)
+            capture.command(game,"stop")
             stopping = true
         else
             local moving = not moved and flag("aim" .. run)

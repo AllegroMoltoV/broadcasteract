@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "mask.hpp"
+#include "dock-wire.hpp"
 #include <cstring>
+#include <memory>
+#include <new>
 namespace act {
-// Provisional bounds for the manifest and script stage.
-constexpr unsigned packageCapacity = 1024 * 1024, inputCapacity = 128, maxDimension = 8192;
+// Bound archive transport, expansion and decoded media independently.
+constexpr unsigned MiB = 1024 * 1024;
+constexpr unsigned packageCapacity = 8 * MiB, entryCapacity = 2 * MiB, expandedCapacity = 16 * MiB;
+constexpr unsigned pcmCapacity = MiB, inputCapacity = 128, maxDimension = 8192;
+constexpr unsigned transformDepth = 64, transformOps = 256;
 enum class Action : uint32_t { Load, Run, Start, Update, Stop };
-// Provisional budgets for the media integration tests.
-constexpr unsigned maxAssets = 32, mediaBytes = 8 * 1024 * 1024, maxOps = 64, maxVoices = 8;
+constexpr unsigned maxAssets = 64, mediaBytes = 32 * MiB, maxOps = 128, maxVoices = 8;
 enum class Kind : uint32_t { Image, Text, Sound, Video };
 struct Asset {
 	Kind kind;
 	uint32_t offset, size, w, h; // PCM uses sample rate and channel count.
 };
-struct Bank {
+struct BankHeader {
 	uint32_t count, used;
 	Asset items[maxAssets];
-	uint8_t data[mediaBytes];
 	bool valid() const
 	{
 		if (count > maxAssets || used > mediaBytes)
@@ -31,7 +35,7 @@ struct Bank {
 					return false;
 			} else if (a.kind == Kind::Sound) {
 				if (a.w < 8000 || a.w > 192000 || a.h > 2 || a.size % (2 * a.h) ||
-				    a.size > packageCapacity)
+				    a.size > pcmCapacity)
 					return false;
 			} else
 				return false;
@@ -40,6 +44,38 @@ struct Bank {
 		return cursor == used;
 	}
 };
+// Shared memory contains only offsets and bytes, never process-local pointers.
+struct Bank : BankHeader {
+	uint8_t data[mediaBytes];
+	uint8_t *destination(unsigned) { return data + used; }
+};
+
+// Validate a private snapshot before using any offsets or allocating its payload.
+// Keep the exact size while it is unchanged, and drop old storage on a decrease.
+struct LocalBank : BankHeader {
+	LocalBank() : BankHeader{} {}
+	std::unique_ptr<uint8_t[]> data;
+	bool copyFrom(const Bank &source)
+	{
+		const BankHeader header = source;
+		if (!header.valid())
+			return false;
+		if (used != header.used) {
+			data.reset();
+			used = count = 0;
+			if (header.used) {
+				data.reset(new (std::nothrow) uint8_t[header.used]);
+				if (!data)
+					return false;
+			}
+		}
+		if (header.used)
+			memcpy(data.get(), source.data, header.used);
+		static_cast<BankHeader &>(*this) = header;
+		return true;
+	}
+};
+
 struct Transform {
 	float a = 1, b = 0, c = 0, d = 1, x = 0, y = 0;
 	bool valid() const
@@ -64,7 +100,7 @@ struct Op {
 struct Batch {
 	unsigned count;
 	Op ops[maxOps];
-	bool valid(const Bank *b) const
+	bool valid(const BankHeader *b) const
 	{
 		if (count > maxOps)
 			return false;
@@ -139,7 +175,21 @@ struct EvalError {
 	ErrorKind kind;
 	uint32_t line, column;
 };
+// A single UTF-8 snapshot, isolated from the game and media transport budgets.
+constexpr unsigned saveBytes = 16 * 1024;
+struct Snapshot {
+	uint32_t length;
+	char bytes[saveBytes];
+};
+enum class SaveState : uint32_t { Disabled, Ready, Pending, Saved, Error };
+// Bound directory work and the number of ZIP headers crossing the process boundary.
+constexpr unsigned maxAddons = 32;
+enum class Issue : uint32_t { None, Invalid, Target, Version, Duplicate, Limit, Changed };
 struct Reply {
+	uint32_t skippedAddons, mediaChanged, decoded, catalogBytes;
+	Issue issues[maxAddons+1];
+	char gameId[64];
+	Snapshot save;
 	EvalError eval;
 	ImageError imageError;
 	Failure failure;
@@ -147,21 +197,27 @@ struct Reply {
 	int64_t jsTicks, sampleTicks;
 #endif
 	Batch batch;
+	Panel panel;
 	uint64_t replyGeneration, replyFrame, updates;
 	uint32_t ok, w, h, ended, unsupported;
 	char id[inputCapacity], audioId[inputCapacity];
 	uint32_t manual;
 };
 struct Message {
+	Snapshot initial;
+	SaveState saveState;
 #ifdef ACT_PROBE
 	unsigned delayMs;
 #endif
 	// Provisional transport capacity for the standalone runtime tests.
 	char script[packageCapacity];
+	volatile long transfer;
+	uint32_t archiveCount, archiveIndex, archiveSize;
 	uint32_t length;
 	uint64_t generation, frame;
 	Action action;
 	Mask alpha;
+	ControlEvent control;
 	Levels levels;
 	Rect rect;
 	Reply reply;

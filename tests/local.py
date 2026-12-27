@@ -18,15 +18,16 @@ def manifest(game):
     if game.suffix.lower() != ".bactgame":
         raise ValueError("Select a .bactgame file.")
     # Match packageCapacity in src/session.hpp before reading untrusted ZIP data.
-    capacity = 1024 * 1024
+    capacity = 8 * 1024 * 1024
     if game.stat().st_size >= capacity:
-        raise ValueError("Game Package must be smaller than 1 MiB")
+        raise ValueError("Game Package must be smaller than 8 MiB")
     with ZipFile(game) as archive:
         if archive.namelist().count("manifest.json") != 1 or "main.js" not in archive.namelist():
             raise ValueError("Expected manifest.json and main.js at the root")
         with archive.open("manifest.json") as stream:
-            data = stream.read(capacity + 1)
-        if len(data) > capacity:
+            entry = 2 * 1024 * 1024
+            data = stream.read(entry + 1)
+        if len(data) > entry:
             raise ValueError("Oversized manifest")
     spec = json.loads(data.decode("utf8"))
     if type(spec.get("apiVersion")) is not int or spec["apiVersion"] != 3:

@@ -5,11 +5,17 @@
 ## 配布するファイルを作る
 
 1. エクスプローラーの「表示」→「表示」→「ファイル名拡張子」をオンにします。
-2. 制作フォルダーを開き、`manifest.json` と `main.js`、使用する `images` と `audio` を選び、右クリックで ZIP に圧縮します。親フォルダーごと圧縮すると、ゲームの直下にマニフェストがなくなります。
+2. 制作フォルダーを開き、`manifest.json` と `main.js`、使用する `images`、`audio`、`data` を選び、右クリックで ZIP に圧縮します。親フォルダーごと圧縮すると、ゲームの直下にマニフェストがなくなります。
 3. ZIP を開いて直下に 2 ファイルが見えることを確認し、閉じます。拡張子を含めて `Example.bactgame` のように変更します。末尾に `.zip` が残ると選べません。
 4. 配布予定のファイルを別の場所にコピーして、[専用の OBS で試します](local.md)。入力に対する反応、ゲーム停止後の再開、画像や効果音の抜けを確認します。検証ツールを使う制作者だけが同じ版のソース ZIP を取得します。
 
 すでに API 版 3 のゲーム ZIP がある場合は [コピーの拡張子を変える手順](play.md#既存ゲームの移行) で移行し、手順 4 から進めます。API 版 1・2 の作品には [コードの移植](../reference/game.md#api-版-12-からの移行) が必要です。
+
+## 追加ステージや衣装を配布する
+
+本編に `gameId` と `addonVersion: 2` を指定し、[追加パッケージの仕様](../reference/addon.md)に従って追加分の `manifest.json` と素材、必要なJSONデータを別のZIPにまとめます。追加分に `main.js` を入れません。拡張子を `.bactaddon` に変更します。[Sky Pathsの例](../tutorial/extension.md)で生成物と配置を確認できます。
+
+本編だけでの起動 → 同じフォルダーに追加分を置いて再読み込み → 選択と保存 → 取り外し → 再導入の順で試します。更新版で記録を引き継ぐため、本編のファイル名とゲームID、各ステージの記録用IDを維持し、配信者に本編の置き場所を変えずに更新するよう伝えます。
 
 ## 配信者に伝える情報
 
@@ -21,13 +27,13 @@
 
 [制作例](../tutorial/first-game.md) の映像入力を使う作品の例です。作品名、動作確認した版、入力、操作、素材の表記を実際の作品に合わせます。リンク先には公開ページの URL を使います。
 
-> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.4.0 で確認。API 版 3。
+> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.5.0 で確認。API 版 3。
 >
-> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.4.0) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.4.0/docs/how-to/play.md)
+> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.5.0) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.5.0/docs/how-to/play.md)
 >
 > ダウンロードした Example.bactgame を保存し、OBS のソースに Broadcasteract を追加します。「ゲームパッケージ」で保存したファイルを選び、「映像入力 player」に背景が透明なアバターのシーンを指定してください。マイクは不要です。
 >
-> 「ゲーム開始」を押し、アバターを入力映像の中央に動かすと HIT と表示されます。
+> プロパティを閉じ、OBSの「ドック」→「Broadcasteract」で対象を選びます。「ゲーム開始」を押し、アバターを入力映像の中央に動かすと HIT と表示されます。
 >
 > 制作・画像・効果音の作者、利用条件、配信や再配布の条件をここに記載します。
 

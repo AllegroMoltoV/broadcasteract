@@ -11,7 +11,10 @@
 #include "fixed-step.hpp"
 #include "client.hpp"
 #include "output.hpp"
+#include "addon-files.hpp"
 #include "audio-input.hpp"
+#include "storage.hpp"
+#include "dock.hpp"
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -141,6 +144,7 @@ inline bool validInput(obs_source_t *owner, obs_source_t *candidate)
 struct Game {
 	Overlay overlay;
 	Soundboard sound;
+	Storage storage;
 #ifdef ACT_PROBE
 	int64_t maxJs = 0, maxDraw = 0, maxPrepare = 0;
 	unsigned drew = 0;
@@ -212,9 +216,15 @@ struct Game {
 	Stage stage = Stage::Idle;
 	std::string path, uuid, audioUuid;
 	std::unique_ptr<AudioInput> meter;
+	std::shared_ptr<DockPort> dock;
+	void prepareControl()
+	{
+		if (dock)
+			client->control = dock->take();
+	}
 	Levels measure() { return meter ? meter->take() : Levels{}; }
-	enum class Command { None, Start, Stop, Reload };
-	std::atomic<Command> command{Command::None};
+	using Command=DockPort::Command;
+	std::atomic<Command> &command;
 	std::mutex infoLock;
 	std::string inputId, audioId;
 	bool manual = false;
@@ -222,6 +232,8 @@ struct Game {
 	bool loadError = false, queuedRun = false;
 	void publish(unsigned value, bool error = false)
 	{
+		if (value != 2)
+			dock->publish({});
 		{
 			std::lock_guard guard(infoLock);
 			if (error) {
@@ -230,6 +242,7 @@ struct Game {
 			}
 			unsupported = error && client && client->unsupported;
 			loadError = error;
+			dock->loadFailed = error;
 			status = value;
 		}
 		obs_source_update_properties(owner);
@@ -237,8 +250,11 @@ struct Game {
 	bool wantsRun = false;
 	std::unique_ptr<obs_data_t, decltype(&obs_data_release)> queued{nullptr, obs_data_release};
 	std::future<std::unique_ptr<Client>> loading;
-	std::atomic<unsigned> status{6};
+	std::atomic<unsigned> &status;
 	unsigned completed = 0;
+#ifdef ACT_PROBE
+	unsigned peakOps = 0, peakDraw = 0, peakSound = 0;
+#endif
 #ifdef ACT_TRACE
 	SendTrace observation;
 #endif
@@ -247,17 +263,9 @@ struct Game {
 	static std::unique_ptr<Client> launch(std::string file, std::string bin, uint64_t gen)
 	{
 		try {
-			std::ifstream in(std::filesystem::u8path(file), std::ios::binary | std::ios::ate);
-			if (!in || in.tellg() <= 0 || in.tellg() >= std::streamoff(packageCapacity)) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu cannot open game package or invalid size", gen);
-				return {};
-			}
-			std::string bytes(size_t(in.tellg()), '\0');
-			in.seekg(0);
-			if (!in.read(bytes.data(), bytes.size())) {
-				blog(LOG_WARNING, "Broadcasteract session=%llu game package read failed", gen);
-				return {};
-			}
+			auto c = std::make_unique<Client>();
+			std::string bytes;
+			if (!c->archives.open(std::filesystem::u8path(file),bytes)) return {};
 			// The first GDI+ font lookup can stall the OBS video thread for several frames.
 			static std::once_flag prepareFont;
 #ifdef ACT_TRACE
@@ -297,13 +305,13 @@ struct Game {
 				TextTrace::calibrate();
 			}
 #endif
-			auto c = std::make_unique<Client>();
 			auto worker = std::filesystem::u8path(bin).parent_path() / L"broadcasteract-worker.exe";
 			if (!c->start(worker.wstring())) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu launch=%s error=0x%08lx", gen,
 				     c->failureAt, c->failure);
 				return {};
 			}
+
 			if (!c->submit(Action::Load, gen, 1, nullptr, {}, bytes)) {
 				blog(LOG_WARNING, "Broadcasteract session=%llu load request failed", gen);
 				return {};
@@ -355,6 +363,10 @@ struct Game {
 			logTiming();
 #endif
 		meter.reset();
+#ifdef ACT_PROBE
+		if (completed)
+			blog(LOG_INFO, "Broadcasteract peaks total=%u draw=%u sound=%u", peakOps, peakDraw, peakSound);
+#endif
 		bool loadFailed = stage == Stage::Loading && reason == 3;
 		sound.stop();
 		overlay.clear();
@@ -414,6 +426,26 @@ struct Game {
 		}
 		if (stage == Stage::Loading) {
 			auto &r = client->result;
+			if (wantsRun && r.gameId[0]) {
+				auto folder = obs_module_config_path("saves");
+				bool ready = storage.begin(session, folder, path, r.gameId,
+							   client->initial, client->saveState);
+				bfree(folder);
+				if (!ready)
+					return;
+			}
+			if (r.skippedAddons || client->archives.overflow) {
+				std::string warning=client->archives.overflow?obs_module_text("AddonLimit"):"";
+				const char *messages[]={"","AddonInvalid","AddonTarget","AddonVersion","AddonDuplicate","AddonLimit","AddonChanged"};
+				for(unsigned i=1;i<=maxAddons;i++) {
+					auto issue=unsigned(r.issues[i]);
+					if(!issue || issue>=std::size(messages)) continue;
+					warning+="\n"+client->archives.filename(i)+"  "+obs_module_text(messages[issue]);
+				}
+				dock->warn(warning);
+			}
+			if (r.skippedAddons)
+				blog(LOG_WARNING, "Broadcasteract ignored addon files=%u; check format, IDs and resource limits", r.skippedAddons);
 			{
 				std::lock_guard guard(infoLock);
 				inputId = r.id;
@@ -454,7 +486,18 @@ struct Game {
 				endRun(3);
 				return;
 			}
+			if(!completed || client->result.mediaChanged)
+				blog(LOG_INFO,"Broadcasteract media frame=%u read=%llu decoded=%u bytes=%u catalog=%u",completed,
+				     client->archives.bytes.load(),client->result.decoded,client->bank->used,client->result.catalogBytes);
 			auto &batch = client->result.batch;
+#ifdef ACT_PROBE
+			unsigned sounds = 0;
+			for (unsigned i = 0; i < batch.count; ++i)
+				sounds += batch.ops[i].kind == Kind::Sound;
+			peakOps = (std::max)(peakOps, batch.count);
+			peakDraw = (std::max)(peakDraw, batch.count - sounds);
+			peakSound = (std::max)(peakSound, sounds);
+#endif
 			Overlay::Preparation times;
 #ifdef ACT_TRACE
 			const auto start = pending ? checked : stamp();
@@ -464,6 +507,7 @@ struct Game {
 			const auto entered = stamp();
 			maxJs = (std::max)(maxJs, client->result.jsTicks);
 #endif
+			if(client->result.mediaChanged) overlay.clear();
 			bool ok = overlay.prepare(batch, *client->bank, times);
 #ifdef ACT_PROBE
 			const auto prepared = stamp();
@@ -501,6 +545,10 @@ struct Game {
 				endRun(3);
 				return;
 			}
+			const auto &panel = client->result.panel;
+			dock->publish(panel);
+			if (client->saveState != SaveState::Disabled)
+				client->saveState = storage.commit(session, client->result.save);
 			visible = pending;
 			pending = nullptr;
 			++completed;
@@ -527,6 +575,7 @@ struct Game {
 				return;
 			if (cadence.due(obs_get_video_frame_time(), video.fps_num, video.fps_den)) {
 				static const Mask empty{};
+				prepareControl();
 				if (!client->submit(Action::Update, session, tick + 3, &empty, {}, {}, measure()))
 					endRun(3);
 			}
@@ -543,7 +592,15 @@ struct Game {
 	unsigned captures = 0, repeats = 0, invalid = 0;
 	void (*present)(const Frame &, double, double) = nullptr;
 #endif
-	explicit Game(obs_source_t *s) : owner(s) {}
+	explicit Game(obs_source_t *s) : owner(s), dock(connectDock(s?obs_source_get_uuid(s):nullptr)),
+		command(dock->command),status(dock->status) {}
+	bool request(const char *name)
+	{
+		if(!name || !owner || obs_source_removed(owner)) return false;
+		if(!strcmp(name,"stop")) return dock->request(Command::Stop);
+		if(!strcmp(name,"reload")) return dock->request(Command::Reload);
+		return !strcmp(name,"start") && obs_source_showing(owner) && dock->request(Command::Start);
+	}
 	void reset()
 	{
 		++generation;
@@ -652,6 +709,9 @@ struct Game {
 			uuid = selected;
 			wantsRun = run;
 			completed = 0;
+#ifdef ACT_PROBE
+			peakOps = peakDraw = peakSound = 0;
+#endif
 #ifdef ACT_TRACE
 			observation = {};
 #endif
@@ -667,6 +727,7 @@ struct Game {
 				return;
 			}
 			stage = Stage::Loading;
+			dock->warn({});
 			publish(5);
 			loading = std::async(std::launch::async, launch, path,
 					     std::string(obs_get_module_binary_path(obs_current_module())), session);
@@ -684,9 +745,11 @@ struct Game {
 	void step()
 	{
 		++tick;
+		dock->savingFailed=storage.failed();
 		auto cmd = command.exchange(Command::None);
 		if (cmd != Command::None) {
 			if (cmd == Command::Stop) {
+				dock->publish({});
 				sound.stop();
 				queuedRun = false;
 				wantsRun = false;
@@ -694,6 +757,7 @@ struct Game {
 					stopping = true;
 			} else if (cmd == Command::Reload || (stage != Stage::Playing && stage != Stage::Starting)) {
 				auto s = obs_source_get_settings(owner);
+				if (cmd==Command::Start && !obs_source_showing(owner)) { obs_data_release(s); return; }
 				if (*obs_data_get_string(s, "package"))
 					assign(s, cmd == Command::Start || stage == Stage::Playing ||
 							  stage == Stage::Starting);
@@ -926,6 +990,7 @@ struct Game {
 						const auto index = completed + 1;
 						client->delayMs = index >= delayAt && index - delayAt < delayCount ? delayMs : 0;
 #endif
+						prepareControl();
 						if (!client->submit(Action::Update, session, submitted, &prev.mask,
 								    prev.rect, {}, measure())) {
 							blog(LOG_WARNING, "Broadcasteract session=%llu send-update failed frame=%llu",
