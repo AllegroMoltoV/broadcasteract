@@ -1,4 +1,4 @@
-param([string]$Dodge, [ValidateSet(15,30,60)] [int]$Fps, [string]$Output, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
+param([string]$Dodge, [ValidateSet(15,30,60)] [int]$Fps, [string]$Output, [switch]$Music, [switch]$Packages, [switch]$Worker, [switch]$Extended, [Parameter(Mandatory)] [string]$Portable, [Parameter(Mandatory)] [string]$BuildDir)
 $ErrorActionPreference='Stop'
 $obs=(Resolve-Path -LiteralPath $Portable).Path
 $root=(Resolve-Path -LiteralPath .tmp).Path + [IO.Path]::DirectorySeparatorChar
@@ -54,6 +54,10 @@ if($Dodge){
  $hash = (Get-FileHash -LiteralPath "$Output/dodge.bactgame").Hash
  Write-Output "Dodge It! copy SHA256=$hash"
  if ($hash -ne (Get-FileHash -LiteralPath $Dodge).Hash) { throw 'Game Package copy mismatch' }
+ Copy-Item "$build/broadcasteract-worker.exe" "$plugin/broadcasteract-worker.exe"
+}
+$env:ACT_MUSIC=if ($Music) {'1'} else {$null}
+if ($Music) {
  Copy-Item "$build/broadcasteract-worker.exe" "$plugin/broadcasteract-worker.exe"
 }
 $env:ACT_PACKAGES=if ($Packages) {'1'} else {$null}

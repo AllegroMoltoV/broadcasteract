@@ -63,8 +63,10 @@ class Bundles final : public BundleAccess
 		out.bank = std::make_unique<Staging>();
 		ImageError error{};
 		for (auto &name : def.files) {
-			if (r->cancelled || !Package::decode(zip, name, *out.bank, error)) {
-				if (error.step == ImageStep::Bounds && !error.hr)
+			if (r->cancelled || !pkg.decode(zip, name, *out.bank, error)) {
+				if (name.size() > 4 && name.substr(name.size()-4) == ".mid")
+					out.error = "midi";
+				else if (error.step == ImageStep::Bounds && !error.hr)
 					out.error = "invalid-or-limit";
 				return out;
 			}
@@ -102,8 +104,8 @@ class Bundles final : public BundleAccess
 			return;
 		}
 		auto &source = *result.bank;
-		if (source.used > mediaBytes - b.used || source.count > maxAssets - b.count) {
-			r.error = source.used > mediaBytes - resident || source.count > maxAssets - permanent
+		if (source.cost() > mediaBytes - b.cost() || source.count > maxAssets - b.count) {
+			r.error = source.cost() > mediaBytes - resident || source.count > maxAssets - permanent
 				      ? "limit"
 				      : "in-use";
 			return;
@@ -126,7 +128,7 @@ class Bundles final : public BundleAccess
 	}
 
       public:
-	explicit Bundles(Package &p) : pkg(p), resident(p.wire->bank.used), permanent(p.wire->bank.count) {}
+	explicit Bundles(Package &p) : pkg(p), resident(p.wire->bank.cost()), permanent(p.wire->bank.count) {}
 	unsigned acquire(const std::string &key)
 	{
 		if (!pkg.definitions.count(key) || leases.size() >= maxAssets || serial >= INT_MAX)
@@ -173,6 +175,14 @@ class Bundles final : public BundleAccess
 		}
 		return "{\"status\":\"" + r->state + "\",\"error\":\"" + r->error + "\",\"data\":" + r->data +
 		       ",\"files\":" + files + "]}";
+	}
+	bool sibling(unsigned lease, const std::string &name, unsigned &slot) override
+	{
+		auto it = leases.find(lease);
+		if (it == leases.end()) return false;
+		auto &files = pkg.definitions.at(it->second->key).files;
+		auto pos = std::find(files.begin(), files.end(), name);
+		return pos != files.end() && resolve(lease, unsigned(pos - files.begin()), slot);
 	}
 	bool resolve(unsigned lease, unsigned item, unsigned &slot)
 	{

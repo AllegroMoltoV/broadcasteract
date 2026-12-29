@@ -90,21 +90,21 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/broadcasteract-windows-x64.zip)
-- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Dodge-It.bactgame)
-- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Balance-It.bactgame)
-- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Spin-It.bactgame)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/broadcasteract-windows-x64.zip)
+- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Dodge-It.bactgame)
+- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Balance-It.bactgame)
+- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Spin-It.bactgame)
 
 <details>
 <summary>Verify the downloaded files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.5.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.6.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
 ```
 
 </details>
@@ -124,6 +124,8 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 - Each game can declare one optional video input and one optional audio input. Select a microphone or media source under `Audio input` in OBS. The game receives volume levels only.
 - Game time advances by 1/30 second per game update. Normally, the game updates every frame at 30 fps and every other frame at 60 fps. Skipped updates are never replayed, so game time can fall behind real time under load.
 - Opacity is sampled on a 320 × 180 grid. Thin outlines and small holes may go undetected.
+
+To play Standard MIDI Files, see the [music tutorial](docs/tutorial/music.md) and [music API](docs/reference/music.md). The plugin ZIP includes a working example.
 
 [Glossary](docs/reference/term.md) · [Design decisions](docs/README.md)
 
@@ -236,21 +238,21 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Dodge-It.bactgame)
-- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Balance-It.bactgame)
-- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.5.0/Spin-It.bactgame)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Dodge-It.bactgame)
+- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Balance-It.bactgame)
+- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.6.0/Spin-It.bactgame)
 
 <details>
 <summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.5.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.6.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.5.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.6.0
 ```
 
 </details>
@@ -270,6 +272,8 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 - 映像入力と音声入力を各1件まで指定できます。どちらも省略できます。OBSの「音声入力」でマイクやメディアを選ぶと、ゲームに音量だけが渡ります。
 - ゲーム内時間はゲーム更新 1 回につき 1/30 秒進みます。通常、OBS の出力が 30 fps なら毎フレーム、60 fps なら 2 フレームごとに更新します。見送った更新を補わないため、高負荷時にゲーム内の時間が実時間より遅れる場合があります。
 - 映像の不透明度を 320 × 180 の格子で調べます。細い輪郭や小さな穴を判定できない場合があります。
+
+標準MIDIを再生するには、[演奏の実習](docs/tutorial/music.md)と[演奏API](docs/reference/music.md)を参照してください。本体ZIPに完成例を同梱しています。
 
 [用語集](docs/reference/term.md) · [設計判断](docs/README.md)
 

@@ -48,6 +48,8 @@ int main(int argc, char **argv)
 		p->reply.mediaChanged=0;
 		p->reply.save.length = 0;
 		p->reply.batch.count = 0;
+		p->reply.batch.music = {};
+		p->reply.batch.music.volume = -1;
 		p->reply.panel.count = 0;
 		p->reply.failure = act::Failure::None;
 		p->reply.eval = {};
@@ -76,6 +78,8 @@ int main(int argc, char **argv)
 			js->manual = pkg.manual;
 			js->audioId = pkg.audioId;
 			js->names = &pkg.names;
+			js->tones = pkg.hasMidi ? &pkg.tones : nullptr;
+			js->media = &p->bank;
 			js->packages = pkg.catalog;
 			bundles=std::make_unique<act::Bundles>(pkg);
 			js->bundles=bundles.get();

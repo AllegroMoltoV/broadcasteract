@@ -1,15 +1,39 @@
 # 自作のゲームパッケージを専用OBSで試す
 
-API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.5.0 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
+標準MIDIの音を聞くには、[演奏実習の手動手順](../tutorial/music.md#専用obsで確認する)を試す。初回と再開の画面を比べたい場合だけ、次の自動確認を使う。
+
+## MidiLabを自動確認する
+
+v0.6.0の本体ZIPに実習用のツールと完成例が入っている。ソースZIPは不要。
+
+1. [演奏実習の手順1〜2](../tutorial/music.md#専用obsで確認する)で専用OBSを準備し、起動前のフォルダーを原本として残す。手動で使った環境とは別に用意する。
+2. 原本を新しいフォルダーに丸ごと複製する。以下の例では複製先を `D:\Probe\MidiLab` とする。`bin`、`plugins`、`portable_mode.txt` が直下にあり、`config` と `act-test` がない状態で使う。再試行にも新しい複製先を使う。
+3. Python 3.13を用意し、任意の作業フォルダーでPowerShellを開く。最初の2行は仮想環境を作るときだけ実行する。複製先に合わせて `$obs` を変更する。
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install Pillow==13.0.0
+$obs = 'D:\Probe\MidiLab'
+$plugin = "$obs\plugins\broadcasteract"
+.\.venv\Scripts\python.exe "$plugin\tests\local.py" --obs "$obs" --game "$plugin\docs\tutorial\MidiLab.bactgame" --wait-end 14
+```
+
+ツールが専用OBSを起動し、各回の自然終了を最長14秒待ち、2回の実行後にOBSを閉じる。合格の目安は終了コード0と、複製先の `act-test/runs.json` にある2件とも `updates` が240、`end` が `natural-end` になること。`act-test/frames` の画像で両回の表示を[実習の表](../tutorial/music.md#専用obsで確認する)と比べる。
+
+音声を録音しないため、音色や無音の確認には手動手順を使う。入力のない実習に `--png` と `--tone-at` は不要。本体ZIPに音声入力試験用の `tone.aac` と画像一覧用の `gallery.py` は含まれない。
+
+## 自作ゲームを入力付きで試す
+
+API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.6.0 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
 
 ## 準備
 
-1. [v0.5.0 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.5.0) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.5.0.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
+1. [v0.6.0 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.6.0) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.6.0.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
 2. [OBS の Windows x64 用 ZIP](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) をモジュールも含めてすべて新しいフォルダーに展開し、直下に空の `portable_mode.txt` を置く。通常版の本体 ZIP をその中の `plugins` に展開し、`plugins/broadcasteract/broadcasteract.dll` を確認する。起動前の状態を原本として保存する。
 3. 試行ごとに原本を複製する。以下の例で使う複製先は `D:\Probe\silent` と `D:\Probe\sound`。既存の `config` や試験結果があるフォルダーを指定すると、起動前に処理を中止する。
 4. [ゲームパッケージ](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
 
-本体 ZIP に試験スクリプトは含まれない。連続撮影にはこの手順と同じ版の `tests` フォルダーを使う。仮想環境の準備後に `.venv\Scripts\python.exe tests/local.py --help` で `--wait-end` の記載を確認する。
+音声入力の試験と画像一覧の作成にはこの手順と同じ版の `tests` フォルダーを使う。仮想環境の準備後に `.venv\Scripts\python.exe tests/local.py --help` で `--wait-end` の記載を確認する。
 
 ## 実行例
 

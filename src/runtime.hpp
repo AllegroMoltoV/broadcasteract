@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "fixed-step.hpp"
+#include "tone-map.hpp"
+#include <jansson.h>
 #include "dock-js.hpp"
 #include "session.hpp"
 #include "eval-error.hpp"
@@ -18,6 +20,7 @@ namespace act {
 struct BundleAccess {
 	virtual unsigned acquire(const std::string &) = 0;
 	virtual std::string query(unsigned,bool) = 0;
+	virtual bool sibling(unsigned, const std::string &, unsigned &) = 0;
 	virtual bool resolve(unsigned,unsigned,unsigned &) = 0;
 };
 class Runtime {
@@ -168,6 +171,129 @@ public:
 	std::string audioId;
 	std::string packages = "[]";
 	BundleAccess *bundles=nullptr;
+	const ToneMap *tones = nullptr;
+	const Bank *media = nullptr;
+	unsigned musicLease = 0;
+	bool musicCommand(json_t *a)
+	{
+		auto &m = batch->music;
+		auto arg = [&](int i){return json_array_get(a,i);};
+		auto op = json_string_value(arg(0));
+		if (!op || batch->count + m.commands >= maxOps) return false;
+		++m.commands;
+		if (!strcmp(op,"stop")) {
+			m.action = Music::Stop;
+			musicLease = 0;
+			return true;
+		}
+		if (!strcmp(op,"volume")) {
+			double v = json_number_value(arg(1));
+			if (!json_is_number(arg(1)) || !(v >= 0 && v <= 1)) return false;
+			m.volume = float(v);
+			return true;
+		}
+		if (!strcmp(op,"enable")) {
+			auto ch = json_integer_value(arg(1));
+			if (ch < 1 || ch > 16 || !json_is_boolean(arg(2))) return false;
+			unsigned bit = 1u << (ch - 1);
+			m.changes |= bit;
+			if (json_is_true(arg(2))) m.parts |= bit;
+			else m.parts &= ~bit;
+			return true;
+		}
+		auto file = json_string_value(arg(1));
+		if (strcmp(op,"play") || !file || !*file || !json_is_boolean(arg(2)) || !json_is_number(arg(3)) ||
+		    !json_is_integer(arg(4)) || json_integer_value(arg(4)) < 0 || json_integer_value(arg(4)) > 65535 ||
+		    json_array_size(arg(5)) != 16) return false;
+		m.action = Music::Play;
+		m.loop = json_is_true(arg(2));
+		m.volume = float(json_number_value(arg(3)));
+		if (!(json_number_value(arg(3)) >= 0 && json_number_value(arg(3)) <= 1)) return false;
+		m.parts = unsigned(json_integer_value(arg(4)));
+		m.changes = 65535;
+		auto lookup = [&](const std::string &name, unsigned &slot) {
+			auto it = std::find(names->begin(), names->end(), name);
+			if (it == names->end()) return false;
+			slot = unsigned(it - names->begin());
+			return true;
+		};
+		musicLease = 0;
+		if (*file == ':') {
+			unsigned item;
+			if (sscanf_s(file,":%u:%u",&musicLease,&item)!=2 || !bundles->resolve(musicLease,item,m.song))
+				return false;
+		} else if (!lookup(file,m.song)) return false;
+		if (media->items[m.song].kind != Kind::Midi) return false;
+		const char *standard[] = {"Soft","Bass","Lead","Pad","Grain"};
+		for (unsigned i=0; i<16; ++i) {
+			auto &t = m.tones[i];
+			t = {};
+			auto entry = json_array_get(arg(5), i);
+			if (json_is_null(entry)) continue;
+			auto key = json_string_value(entry);
+			if (!key) return false;
+			for (unsigned j=0; j<5; ++j)
+				if (!strcmp(key, standard[j])) t.slot = j+1;
+			if (t.slot) continue;
+			auto it = tones->find(key);
+			if (it == tones->end()) return false;
+			auto &def = it->second;
+			t = def.value;
+			unsigned slot;
+			if (!lookup(def.name,slot) && !bundles->sibling(musicLease,def.name,slot)) return false;
+			t.slot = slot+6;
+		}
+		return true;
+	}
+	static JSValue musicCall(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing || n != 1 || !JS_IsString(a[0])) return wrongPhase(c);
+		size_t len;
+		auto str = JS_ToCStringLen(c,&len,a[0]);
+		if (!str) return JS_EXCEPTION;
+		auto data = len <= saveBytes ? json_loadb(str,len,JSON_REJECT_DUPLICATES,nullptr) : nullptr;
+		JS_FreeCString(c,str);
+		bool ok = data && s->musicCommand(data);
+		json_decref(data);
+		if (!ok) {
+			s->apiError = Failure::Midi;
+			return wrongPhase(c);
+		}
+		return JS_UNDEFINED;
+	}
+	bool installMusic(JSValue global)
+	{
+		constexpr char api[] = R"JS((send => {
+			const encode = JSON.stringify;
+			return Object.freeze({
+				play(file, {loop=false, volume=1, parts, tones={}}={}) {
+					let mask = parts === undefined ? 65535 : 0;
+					if (parts !== undefined && !Array.isArray(parts)) throw TypeError("Expected channels");
+					if (parts !== undefined) for (let ch of parts) {
+						if (!Number.isInteger(ch) || ch<1 || ch>16) throw RangeError("Invalid channel");
+						mask |= 1 << (ch-1);
+					}
+					const ids = Array(16).fill(null);
+					for (const [k,v] of Object.entries(tones)) {
+						if (!/^(?:[1-9]|1[0-6])$/.test(k) || typeof v!=="string") throw RangeError("Invalid instrument");
+						ids[k-1] = v;
+					}
+					send(encode(["play",file,loop,volume,mask,ids]));
+				},
+				enable(ch,on){send(encode(["enable",ch,on]))},
+				volume(v){send(encode(["volume",v]))},
+				stop(){send(encode(["stop"]))}
+			});
+		}))JS";
+		auto make = JS_Eval(ctx,api,sizeof(api)-1,"music.js",JS_EVAL_TYPE_GLOBAL);
+		if (JS_IsException(make)) return false;
+		auto native = JS_NewCFunction(ctx,musicCall,"music",1);
+		auto obj = JS_Call(ctx,make,JS_UNDEFINED,1,&native);
+		JS_FreeValue(ctx,make);
+		JS_FreeValue(ctx,native);
+		return !JS_IsException(obj) && JS_SetPropertyStr(ctx,global,"music",obj)>=0;
+	}
 	static JSValue accessBundle(JSContext *c, JSValueConst, int n, JSValueConst *a)
 	{
 		auto self=selfOf(c);
@@ -188,7 +314,12 @@ public:
 		}
 		uint32_t id=0;
 		if(!JS_IsNumber(a[0]) || JS_ToUint32(c,&id,a[0])<0) return JS_ThrowTypeError(c,"Invalid lease");
-		auto result=self->bundles->query(id,JS_ToBool(c,a[1])==1);
+		bool release = JS_ToBool(c,a[1])==1;
+		if (id && release && self->musicLease == id) {
+			self->musicLease = 0;
+			self->batch->music.action = Music::Stop;
+		}
+		auto result=self->bundles->query(id,release);
 		return JS_ParseJSON(c,result.data(),result.size(),"bundle");
 	}
 	Levels levels{};
@@ -285,7 +416,7 @@ public:
 			s->bad = true;
 			return JS_ThrowTypeError(c, "Invalid media command");
 		};
-		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->count >= maxOps ||
+		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->count + s->batch->music.commands >= maxOps ||
 		    n != (K == Kind::Sound			   ? 1
 			  : (K == Kind::Image || K == Kind::Video) ? 5
 								   : 4) ||
@@ -403,6 +534,10 @@ public:
 			}
 			JS_SetPropertyStr(ctx, global, "draw", draw);
 			JS_SetPropertyStr(ctx, global, "audio", audio);
+			if (tones && !installMusic(global)) {
+				JS_FreeValue(ctx,global);
+				return false;
+			}
 			auto storage = JS_NewObject(ctx);
 			JS_SetPropertyStr(ctx, storage, "load", JS_NewCFunction(ctx, loadState, "load", 0));
 			JS_SetPropertyStr(ctx, storage, "save", JS_NewCFunction(ctx, saveStateText, "save", 1));
@@ -433,7 +568,7 @@ public:
 				get error(){return poll().error},
 				get files(){return poll().files?.slice()},
 				get data(){return poll().data},
-				image:ref,sound:ref,
+				image:ref,sound:ref,music:ref,
 				release(){if(id && r.status!=="released") native(id,true);r={status:"released"}}
 			};
 		}}))

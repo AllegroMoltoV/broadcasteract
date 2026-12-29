@@ -1,17 +1,17 @@
-## Game controls now live in Docks → Broadcasteract
+## Play Standard MIDI Files with built-in tones and WAV instruments
 
-Install the Windows x64 plugin ZIP with OBS closed. Keep your API version 3 `.bactgame` files as they are. Select your game and inputs in Properties, close Properties and select the visible game source in the dock to start, stop or reload it.
+Game creators can switch parts in sync, loop a performance and control its volume. Use five built-in tones or add a WAV instrument. Sound effects take priority within the eight-voice limit.
 
-Creators can add controls, save settings and records, and load assets on demand. Put compatible `.bactaddon` files beside the game. The limits are 32 MiB of decoded assets per source and 128 drawing and sound commands per update.
+Close OBS and install the Windows x64 plugin ZIP. Existing API version 3 games still work. To try MIDI playback, open `docs/tutorial/MidiLab.bactgame` inside the extracted plugin folder as a Game Package. No MIDI device is required.
 
-[Installation and migration](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.5.0/docs/how-to/play.md) · [Sky Paths example](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.5.0/docs/tutorial/extension.md)
+[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/how-to/play.md) · [Music tutorial](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/tutorial/music.md) · [Music API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/reference/music.md)
 
 ---
 
-## ゲームの操作を「ドック」→「Broadcasteract」に移しました
+## 標準MIDIの演奏とWAV楽器に対応しました
 
-OBSを終了してWindows x64版の本体ZIPを展開し、導入してください。API版3の `.bactgame` を引き続き使えます。プロパティでゲームと入力を設定した後、プロパティを閉じます。操作パネルで表示中のゲームソースを選び、ゲーム開始・ゲーム停止・再読み込みを行います。
+ゲーム制作者が再生位置を保ったままパートを切り替え、演奏を繰り返したり音量を調整したりできます。標準5音色とWAV楽器を組み合わせて使えます。同時に鳴らせる8音の中で効果音を優先します。
 
-ゲーム制作者が操作部品を配置し、設定や記録を保存できるようになりました。必要な素材をプレイ中に読み込めます。対応する `.bactaddon` を本編と同じフォルダーに置いてください。復号後の素材は1ソース32 MiBまで、描画と発音は1更新合計128命令まで使えます。
+OBSを終了してWindows x64版の本体ZIPを導入してください。API版3のゲームを引き続き使えます。演奏を試すには、展開した本体フォルダーの `docs/tutorial/MidiLab.bactgame` を「ゲームパッケージ」で選びます。MIDI機器は不要です。
 
-[導入と移行手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.5.0/docs/how-to/play.md) · [Sky Pathsの制作例](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.5.0/docs/tutorial/extension.md)
+[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/how-to/play.md) · [演奏の実習](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/tutorial/music.md) · [演奏API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/reference/music.md)
