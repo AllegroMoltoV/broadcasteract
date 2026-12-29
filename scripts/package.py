@@ -1,5 +1,5 @@
 from pathlib import Path
-import argparse, zipfile, struct
+import argparse, zipfile, struct, runpy
 
 def package(build, output):
     cache = (build/'CMakeCache.txt').read_text(encoding='utf8').splitlines()
@@ -18,15 +18,21 @@ def package(build, output):
     for name in ('README.md','LICENSE','THIRD_PARTY_NOTICES.txt','data/locale/ja-JP.ini',
                  'data/locale/en-US.ini','assets/icon.svg','assets/broadcasteract-01.gif',
                  'assets/balance-it-01.gif','assets/spin-it-01.gif','CMakeLists.txt',
+                 'tests/local.py','tests/installed.py','tests/local.lua','tests/capture.lua',
                  'tests/sweep.hpp','tests/extended.hpp','tests/scenarios.md','src/session.hpp',
                  'src/package.hpp','src/output.hpp'):
         files[name] = root/name
     for path in (root/'docs').rglob('*.md'):
         files[path.relative_to(root).as_posix()] = path
+    tutorial = 'docs/tutorial/music.py'
+    files[tutorial] = root/tutorial
+    music = runpy.run_path(str(files[tutorial]))
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         for name, path in sorted(files.items()):
             z.write(path, 'broadcasteract/'+name)
+        z.writestr('broadcasteract/docs/tutorial/MidiLab.bactgame',
+                   music['pack'](music['exercise']()))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

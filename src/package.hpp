@@ -3,6 +3,8 @@
 #include <miniz.h>
 #include <jansson.h>
 #include "decode.hpp"
+#include "smf.hpp"
+#include "tone-map.hpp"
 #include <vector>
 #include <map>
 #include <set>
@@ -52,7 +54,7 @@ struct Archive {
 			unsigned mode = (st.m_external_attr >> 16) & 0170000;
 			if (path.size() + 1 != mz_zip_reader_get_filename(&z, i, nullptr, 0))
 				return false;
-			if ((path == "images/" || path == "audio/" || path == "data/") && st.m_is_directory &&
+			if ((path == "images/" || path == "audio/" || path == "music/" || path == "data/") && st.m_is_directory &&
 			    (!mode || mode == 0040000) && !st.m_uncomp_size)
 				continue;
 			if (!st.m_uncomp_size || (mode && mode != 0100000) ||
@@ -62,15 +64,16 @@ struct Archive {
 			auto key = path;
 			if (path != "manifest.json" && (addon || path != "main.js")) {
 				bool image = path.rfind("images/", 0) == 0, sound = path.rfind("audio/", 0) == 0;
-				if (!image && !sound && path.rfind("data/", 0) != 0)
+				bool midi = path.rfind("music/", 0) == 0;
+				if (!image && !sound && !midi && path.rfind("data/", 0) != 0)
 					return false;
-				auto name = path.substr(image ? 7 : sound ? 6 : 5);
-				std::string ext = image ? ".png" : sound ? ".wav" : ".json";
+				auto name = path.substr(image ? 7 : (sound || midi) ? 6 : 5);
+				std::string ext = midi ? ".mid" : image ? ".png" : sound ? ".wav" : ".json";
 				if (name.size() <= ext.size() || name.size() >= 128 ||
 				    name.find_first_of("/\\:") != std::string::npos ||
 				    name.substr(name.size() - ext.size()) != ext)
 					return false;
-				if (image || sound)
+				if (image || sound || midi)
 					key = name;
 			}
 			auto folded = key;
@@ -100,7 +103,7 @@ struct Bundle {
 };
 struct Package {
 	static constexpr unsigned catalogLimit = 256 * 1024, manifestLimit = 64 * 1024;
-	bool unsupported = false, acceptAddons = false, manual = false;
+	bool hasMidi = false, unsupported = false, acceptAddons = false, manual = false;
 	Failure failure = Failure::Zip;
 	std::string code, id, audioId, gameId, catalog;
 	std::vector<std::string> names;
@@ -144,15 +147,24 @@ struct Package {
 		return true;
 	}
 	template<class Storage>
-	static bool decode(Archive &zip, const std::string &key, Storage &b, ImageError &error)
+	bool decode(Archive &zip, const std::string &key, Storage &b, ImageError &error)
 	{
 		std::string bytes;
 		if (b.count >= maxAssets || !zip.extract(key, bytes))
 			return false;
 		auto &a = b.items[b.count];
+		a = {};
 		a.offset = b.used;
-		if (!(key.back() == 'g' ? png(bytes, a, b, error) : wav(bytes, a, b)))
+		if (!(key.back() == 'd' ? decodeMidi(bytes, a, b) : key.back() == 'g' ? png(bytes, a, b, error) : wav(bytes, a, b)))
 			return false;
+		if (a.kind == Kind::Sound) {
+			if (!a.h || a.h > 2) return false;
+			for (auto &p : tones)
+				if (p.second.name == key) {
+					if (p.second.value.end > a.size / (2 * a.h)) return false;
+					a.retained = a.size;
+				}
+		}
 		++b.count;
 		b.used += a.size;
 		return b.valid();
@@ -181,6 +193,30 @@ struct Package {
 		return true;
 	}
 
+	ToneMap tones;
+	bool instruments(json_t *music, const Archive &zip)
+	{
+		if (!music || !json_object_get(music,"tones")) return true;
+		auto defs = json_object_get(music, "tones");
+		if (!json_is_object(defs)) return false;
+		for (auto i = json_object_iter(defs); i; i = json_object_iter_next(defs, i)) {
+			auto name = json_object_iter_key(i);
+			auto d = json_object_iter_value(i);
+			auto sample = json_string_value(json_object_get(d, "sample"));
+			auto root = json_object_get(d, "rootNote");
+			auto begin = json_object_get(d, "loopStart"), end = json_object_get(d, "loopEnd");
+			if (!identifier(name) || !sample || !zip.index.count(sample) || strlen(sample) < 5 ||
+			    strcmp(sample + strlen(sample) - 4, ".wav") || !json_is_integer(root) ||
+			    json_integer_value(root) < 0 || json_integer_value(root) > 127 ||
+			    json_object_size(d) != (begin ? 4 : 2)) return false;
+			if ((begin || end) && (!json_is_integer(begin) || !json_is_integer(end) ||
+			    json_integer_value(begin) < 0 || json_integer_value(end) <= json_integer_value(begin) ||
+			    json_integer_value(end) > pcmCapacity / 2)) return false;
+			tones[name] = {sample, {0, unsigned(json_integer_value(root)), unsigned(json_integer_value(begin)),
+						unsigned(json_integer_value(end))}};
+		}
+		return true;
+	}
 	unsigned catalogCost = 0;
 	Issue inspect(unsigned file, unsigned size)
 	{
@@ -214,7 +250,7 @@ struct Package {
 			package = key;
 			if (records.count(package))
 				return Issue::Duplicate;
-		} else if (!base(root.get(), target))
+		} else if (!base(root.get(), target) || !instruments(get("music"), zip))
 			return Issue::Invalid;
 		auto list = get("bundles");
 		if (list && !json_is_array(list))
@@ -264,11 +300,12 @@ struct Package {
 			return Issue::Limit;
 		for (auto &item : zip.index) {
 			auto &name = item.first;
+			if (name.size() > 4 && name.substr(name.size()-4) == ".mid") hasMidi = true;
 			if (name == "manifest.json" || name == "main.js" || assigned.count(name))
 				continue;
 			if (file || name.find('/') != std::string::npos)
 				return Issue::Invalid;
-			failure = name.back() == 'g' ? Failure::Png : Failure::Wav;
+			failure = name.back() == 'd' ? Failure::Midi : name.back() == 'g' ? Failure::Png : Failure::Wav;
 			if (!decode(zip, name, wire->bank, imageError))
 				return Issue::Invalid;
 			names.push_back(name);

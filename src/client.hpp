@@ -26,6 +26,7 @@ class Client : private Process<Message> {
 		case Failure::Manifest: return "manifest";
 		case Failure::Png: return "png";
 		case Failure::Wav: return "wav";
+		case Failure::Midi: return "midi";
 		case Failure::Runtime: return "runtime";
 		case Failure::Eval: return "eval";
 		case Failure::Start: return "start";
@@ -241,7 +242,8 @@ public:
 			return abortRun("save");
 		if (!copy.panel.valid() || (action != Action::Update && copy.panel.count))
 			return abortRun("dock");
-		if (!copy.batch.valid(bank.get()) || (action != Action::Update && copy.batch.count))
+		if (!copy.batch.valid(bank.get()) || (action != Action::Update &&
+		    (copy.batch.count || copy.batch.music.commands || copy.batch.music.action)))
 			return abortRun("commands");
 		result = copy;
 		updates = copy.updates;

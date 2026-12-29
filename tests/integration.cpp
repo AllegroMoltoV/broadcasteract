@@ -253,6 +253,7 @@ void measure(const char *name)
 	bool active = std::string(name) == "active" || std::string(name) == "worker";
 	check(good && draws > 0 && (active ? (draws == cap && !data.empty()) : cap == 0), name);
 }
+#include "music-probe.hpp"
 #include "extended.hpp"
 #include "dodge.hpp"
 void run()
@@ -278,12 +279,15 @@ void run()
 	bool extra = GetEnvironmentVariableW(L"ACT_EXTENDED", nullptr, 0) != 0;
 	bool packages = GetEnvironmentVariableW(L"ACT_PACKAGES", nullptr, 0) != 0;
 	bool dodge = GetEnvironmentVariableW(L"ACT_DODGE", nullptr, 0) != 0;
-	if (!extra && !packages && !dodge)
+	bool music = GetEnvironmentVariableW(L"ACT_MUSIC", nullptr, 0) != 0;
+	if (!extra && !packages && !dodge && !music)
 		measure("baseline");
 	auto source = obs_source_create("broadcasteract", "Mask game", nullptr, nullptr);
 	auto item = obs_scene_add(scene, source);
 	graphics([&] { game = static_cast<Game *>(obs_obj_get_data(source)); });
-	if (dodge) {
+	if (music) {
+		musicProbe(source);
+	} else if (dodge) {
 		dodgeTests(source, input, trace);
 	} else if (packages) {
 		{

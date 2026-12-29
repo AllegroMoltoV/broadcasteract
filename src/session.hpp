@@ -13,14 +13,25 @@ constexpr unsigned pcmCapacity = MiB, inputCapacity = 128, maxDimension = 8192;
 constexpr unsigned transformDepth = 64, transformOps = 256;
 enum class Action : uint32_t { Load, Run, Start, Update, Stop };
 constexpr unsigned maxAssets = 64, mediaBytes = 32 * MiB, maxOps = 128, maxVoices = 8;
-enum class Kind : uint32_t { Image, Text, Sound, Video };
+} // namespace act
+#include "score.hpp"
+namespace act {
+enum class Kind : uint32_t { Image, Text, Sound, Video, Midi };
 struct Asset {
 	Kind kind;
 	uint32_t offset, size, w, h; // PCM uses sample rate and channel count.
+	uint32_t retained;
 };
 struct BankHeader {
 	uint32_t count, used;
 	Asset items[maxAssets];
+	unsigned cost() const
+	{
+		unsigned result = used;
+		for (unsigned i = 0; i < count; ++i)
+			result += items[i].retained;
+		return result;
+	}
 	bool valid() const
 	{
 		if (count > maxAssets || used > mediaBytes)
@@ -30,7 +41,12 @@ struct BankHeader {
 			auto a = items[i];
 			if (a.offset != cursor || !a.size || a.size > used - cursor || !a.w || !a.h)
 				return false;
-			if (a.kind == Kind::Image) {
+			if (a.retained && (a.retained != a.size || (a.kind != Kind::Midi && a.kind != Kind::Sound)))
+				return false;
+			if (a.kind == Kind::Midi) {
+				if (a.retained != a.size || a.size > entryCapacity || a.size % sizeof(MidiEvent))
+					return false;
+			} else if (a.kind == Kind::Image) {
 				if (a.w > maxDimension || a.h > maxDimension || a.size != 4ull * a.w * a.h)
 					return false;
 			} else if (a.kind == Kind::Sound) {
@@ -41,7 +57,7 @@ struct BankHeader {
 				return false;
 			cursor += a.size;
 		}
-		return cursor == used;
+		return cursor == used && cost() <= mediaBytes;
 	}
 };
 // Shared memory contains only offsets and bytes, never process-local pointers.
@@ -71,6 +87,11 @@ struct LocalBank : BankHeader {
 		}
 		if (header.used)
 			memcpy(data.get(), source.data, header.used);
+		for (unsigned i = 0; i < header.count; ++i) {
+			auto a = header.items[i];
+			if (a.kind == Kind::Midi && !validScore(data.get() + a.offset, a.size))
+				return false;
+		}
 		static_cast<BankHeader &>(*this) = header;
 		return true;
 	}
@@ -98,11 +119,30 @@ struct Op {
 	char text[128];
 };
 struct Batch {
+	Music music;
 	unsigned count;
 	Op ops[maxOps];
 	bool valid(const BankHeader *b) const
 	{
-		if (count > maxOps)
+		const auto &m = music;
+		if (m.commands > maxOps || m.action > 2 || m.parts > 65535 || m.changes > 65535 ||
+		    m.loop > 1 || !((m.volume == -1 && m.action != Music::Play) || (m.volume >= 0 && m.volume <= 1)))
+			return false;
+		if (m.action == Music::Play) {
+			if (!m.commands || !b || m.song >= b->count || b->items[m.song].kind != Kind::Midi)
+				return false;
+			for (auto t : m.tones) {
+				if (t.slot <= 5)
+					continue;
+				if (t.slot - 6 >= b->count)
+					return false;
+				auto a = b->items[t.slot - 6];
+				if (a.kind != Kind::Sound || !a.retained || t.root > 127 ||
+				    (t.end ? t.begin >= t.end || t.end > a.size / (2 * a.h) : t.begin != 0))
+					return false;
+			}
+		}
+		if (count > maxOps - m.commands)
 			return false;
 		unsigned voices = 0;
 		for (unsigned i = 0; i < count; ++i) {
@@ -138,6 +178,7 @@ enum class Failure : uint32_t {
 	Manifest,
 	Png,
 	Wav,
+	Midi,
 	Runtime,
 	Eval,
 	Start,

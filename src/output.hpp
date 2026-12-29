@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "session.hpp"
+#include "music.hpp"
 #include "process.hpp"
 #ifdef ACT_TRACE
 #include "update-trace.hpp"
@@ -22,12 +23,15 @@ struct Soundboard {
 		std::unique_ptr<int16_t[]> samples;
 	};
 	Voice voices[maxVoices];
+	Player player;
 	std::atomic<uint64_t> epoch{1}, published{0};
 	uint64_t nextTime = 0, mixEpoch = 0;
 	static constexpr uint64_t mixing = UINT64_MAX;
 	void stop()
 	{
 		epoch.fetch_add(1);
+		std::lock_guard<std::mutex> guard(player.lock);
+		player.reset();
 		for (auto &v : voices) {
 			auto id = v.ticket.load();
 			if (id && id != mixing)
@@ -36,6 +40,7 @@ struct Soundboard {
 	}
 	bool play(const Batch &batch, const LocalBank &bank)
 	{
+		if (!player.apply(batch.music,bank)) return false;
 		unsigned available = 0, requested = 0;
 		for (unsigned i = 0; i < batch.count; ++i)
 			requested += batch.ops[i].kind == Kind::Sound;
@@ -87,6 +92,7 @@ struct Soundboard {
 		}
 		float stereo[2][AUDIO_OUTPUT_FRAMES]{};
 		bool any = false;
+		unsigned effects = 0;
 		for (auto &v : voices) {
 			auto id = v.ticket.load();
 			if (!id)
@@ -97,6 +103,7 @@ struct Soundboard {
 				v.ticket.store(0);
 				continue;
 			}
+			++effects;
 			for (unsigned j = 0; j < AUDIO_OUTPUT_FRAMES; ++j) {
 				auto frame = v.position / rate;
 				if (frame >= v.frames)
@@ -112,6 +119,7 @@ struct Soundboard {
 			if (current != epoch.load())
 				v.ticket.compare_exchange_strong(id, 0);
 		}
+		any |= player.mix(stereo[0],stereo[1],AUDIO_OUTPUT_FRAMES,unsigned(rate),effects);
 		if (!any || current != epoch.load()) {
 			nextTime = 0;
 			return false;
