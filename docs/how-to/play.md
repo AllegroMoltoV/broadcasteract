@@ -4,9 +4,9 @@
 
 ## 配布されたゲームを遊ぶ
 
-Windows x64版のOBS Studio 33.0.3とBroadcasteract v0.8.0を使う手順です。v0.4.0〜v0.7.0から更新する場合も、API版3の `.bactgame` をそのまま使えます。ゲーム開始・ゲーム停止・再読み込みのボタンはプロパティから[操作パネル](../reference/dock.md)へ移りました。
+Windows x64版のOBS Studio 33.0.3とBroadcasteract v0.9.0を使う手順です。v0.4.0〜v0.8.0から更新する場合も、API版3の `.bactgame` をそのまま使えます。ゲーム開始・ゲーム停止・再読み込みのボタンはプロパティから[操作パネル](../reference/dock.md)へ移りました。
 
-配布ページで対応する本体の版、必要な入力、遊び方を確認します。初めて使う場合は [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.8.0) から `broadcasteract-windows-x64.zip` を取得し、[本体の導入](#本体の導入)に従ってください。
+配布ページで対応する本体の版、必要な入力、遊び方を確認します。初めて使う場合は [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0) から `broadcasteract-windows-x64.zip` を取得し、[本体の導入](#本体の導入)に従ってください。
 
 1. 配布者が指定した `.bactgame` を後で移動しない場所に保存します。拡張子を非表示にしていると、`Example.bactgame` が `Example` と表示されます。エクスプローラーの「表示」→「表示」→「ファイル名拡張子」で末尾を確認できます。
    - 追加ステージや衣装がある場合は、対応する `.bactaddon` を本編と同じフォルダーの直下に置きます。どちらも展開しません。

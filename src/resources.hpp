@@ -96,7 +96,7 @@ struct Resources {
 		if(!row) return;
 		unsigned sound=0;
 		for(unsigned i=0;i<batch.count;i++) sound+=batch.ops[i].kind==Kind::Sound;
-		unsigned values[]={bank.count,bank.used,bank.cost(),batch.count-sound,sound+batch.se.commands,
+		unsigned values[]={bank.count,bank.used,bank.cost(),batch.count-sound,sound+batch.se.commands+batch.fadeCount,
 		                   batch.music.commands+batch.bgm.commands,batch.commands()};
 		auto &r=*row;
 		InterlockedIncrement(&r.seq);

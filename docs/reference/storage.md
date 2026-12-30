@@ -2,6 +2,8 @@
 
 [ゲームパッケージ](term.md)の `manifest.json` に `"gameId": "example.climb"` を追加する。[API版3](game.md) のゲームで利用できる。本体v0.5.0から対応する。旧版の本体でも動かす作品では `typeof storage !== "undefined"` を先に調べる。
 
+`gameId`は1〜63文字。先頭に半角英小文字または数字を使い、2文字目以降にピリオド、下線、ハイフンも使える。
+
 ## JavaScript API
 
 | 呼び出し | 戻り値と動作 |

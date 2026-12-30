@@ -4,6 +4,30 @@
 #include <cmath>
 
 namespace act {
+// Advance once per output frame, independent of the number of notes on a channel.
+struct Ramp {
+	float value = 1, target = 1;
+	double from = 1, elapsed = 0, duration = 0;
+	void set(Fade f)
+	{
+		from = value;
+		target = f.target;
+		elapsed = 0;
+		duration = f.seconds;
+		if (!duration) value = target;
+	}
+	void step(double dt)
+	{
+		if (!duration) return;
+		elapsed += dt;
+		if (elapsed + dt * .5 >= duration) {
+			duration = 0;
+			value = target;
+		} else {
+			value = float(from + (target-from)*(elapsed/duration));
+		}
+	}
+};
 // The mixer supplies the number of slots already used by effects.
 struct Tone {
 	enum class Color { Soft = 0, Bass = 1, Lead = 2, Pad = 3, Grain = 4 };
@@ -25,6 +49,7 @@ struct Tone {
 		float low = 0, high = 0, lowPole = 0, highPole = 0, bend = 0, pitch = 1;
 	};
 	Note notes[maxVoices]{};
+	Ramp parts[16];
 	unsigned count = 0;
 
 	void reserveEffects(unsigned effects)
@@ -120,7 +145,7 @@ struct Tone {
 					auto p = w.pcm + frame * w.channels;
 					return (p[0] + p[w.channels-1]) / 65536.f;
 				};
-				sum += n.gain * (at(pos) + float(n.phase - pos) * (at(nextPos) - at(pos)));
+				sum += n.gain * (at(pos) + float(n.phase - pos) * (at(nextPos) - at(pos))) * parts[n.key/128].value;
 				n.phase += n.step;
 				if (n.phase >= end) {
 					if (w.def.end)
@@ -159,7 +184,7 @@ struct Tone {
 				sample += n.edge * std::sin(2 * p);
 			if (!n.square && !n.noise && n.step * 3 < .5)
 				sample += .48 * n.edge * std::sin(3 * p);
-			sum += float(sample * n.gain * (1 - n.attack));
+			sum += float(sample * n.gain * (1 - n.attack)) * parts[n.key/128].value;
 			n.phase += step;
 			if (n.phase >= 1)
 				n.phase -= 1;

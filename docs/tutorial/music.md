@@ -1,6 +1,8 @@
 # 標準MIDIの単音を鳴らしてパートを増やす
 
-Windows x64用の[Broadcasteract v0.8.0](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.8.0)を使います。API版3のまま演奏を追加できます。外部音源やマイク、MIDI機器は不要です。
+[フェードの実習](#フェードを試す)でも同じ単音素材を使います。
+
+Windows x64用の[Broadcasteract v0.9.0](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0)を使います。API版3のまま演奏を追加できます。外部音源やマイク、MIDI機器は不要です。
 
 完成例をすぐ試すには、本体ZIPを展開し、`broadcasteract/docs/tutorial/MidiLab.bactgame`を[専用OBSで開きます](#専用obsで確認する)。約8秒で終了します。完成例は本体ZIPに収録し、ソースからも次の手順で作れます。
 
@@ -62,6 +64,53 @@ if (frame === 210) music.stop();
 - `audio/`の中に`pipe.wav`
 
 `music.py`と説明書をゲームに入れないでください。実習のコード、生成した単音WAVと非楽曲のMIDIデータを[GPL-2.0-or-later](../../LICENSE)で提供します。改変・再配布時に著作権表示とライセンスを保持し、変更内容と日付を明記してください。配布時には対応するソースと生成スクリプト、ライセンスをゲームの外に添えます。差し替える素材の利用条件も確認してください。
+
+## フェードを試す
+
+本体v0.9.0以降を使います。同梱の完成例にフェードを追加しましょう。[専用OBSの準備手順1〜2](#専用obsで確認する)に沿って新しいフォルダーに本体を導入し、起動前に次の作業をします。
+
+1. 本体ZIP内の`broadcasteract/docs/tutorial/music.py`を使って[編集用のファイルを作ります](#編集用のファイルを作る)。
+2. `MidiLab/source/main.js`全体を次のコードに置き換え、UTF-8で保存します。マニフェスト、MIDI、WAVはそのまま使います。
+
+```js
+// SPDX-License-Identifier: GPL-2.0-or-later
+let frame = 0, wind;
+function start() {}
+function update(dt) {
+  ++frame;
+  if (frame === 1) {
+    music.play("stage.mid", {loop:true, parts:[1,3], tones:{1:"Soft",3:"Lead"}});
+    music.fade(1, 0, 0);
+  }
+  if (frame === 4) music.fade(1, 1, 1);
+  if (frame === 61) music.fade(1, 0, 1);
+  if (frame === 121) {
+    music.stop();
+    wind = audio.start("pipe.wav", true, 0);
+    audio.fade(wind, 0.4, 1);
+  }
+  if (frame === 166) audio.fade(wind, 0, 1);
+  if (frame === 181) audio.fade(wind, 0.4, 0.5);
+  if (frame === 196) audio.fade(wind, 0, 0.5);
+  if (frame === 240) game.end();
+}
+function render() {
+  draw.text(frame <= 60 ? "Soft in" : frame <= 120 ? "Soft out" :
+            frame <= 165 ? "SE in" : frame <= 195 ? "Reverse" :
+            frame <= 210 ? "SE out" : "Stop", 32, 72, 52);
+}
+function stop() {}
+```
+
+3. `MidiLab/source`でPowerShellを開き、次のコマンドで新しいゲームを作ります。
+
+```powershell
+py -3.13 -m zipfile -c ..\Fade.bactgame manifest.json main.js music audio
+```
+
+4. [専用OBSで確認する手順3〜5](#専用obsで確認する)で`MidiLab/Fade.bactgame`を選びます。最初の4秒間で1番のSoftだけが出入りし、3番のLeadが同じ間隔で鳴ります。次に風音の代わりに50ミリ秒の単音を1枠で繰り返します。音が小さくなって再び大きくなり、最後に消えて止まります。時間は目安です。
+
+自動確認には[同梱ツールの手順](../how-to/local.md#midilabを自動確認する)を使います。起動前の専用OBSを複製し、`--game`の値を作成した`Fade.bactgame`の絶対パスに替えます。初回・再開とも240更新で自然終了し、画面が`Soft in` → `Soft out` → `SE in` → `Reverse` → `SE out` → `Stop`の順に進みます。撮影間隔によって短い表示を撮り逃す場合は`--capture-interval 0.2`を追加します。自動確認で録音は行いません。[発音枠と停止の条件](../reference/music.md#パートと効果音のフェード)も確認してください。
 
 ## 専用OBSで確認する
 

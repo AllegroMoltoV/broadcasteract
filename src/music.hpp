@@ -23,6 +23,7 @@ struct Player {
 	{
 		playing = false;
 		synth.count = 0;
+		for (auto &part : synth.parts) part = {};
 		index = 0;
 		clock = 0;
 		events.reset();
@@ -68,6 +69,9 @@ struct Player {
 				if ((m.changes & ~m.parts) & (1u << i)) silence(i);
 			state.parts = (state.parts & ~m.changes) | (m.parts & m.changes);
 		}
+		if (playing && m.fading)
+			for (unsigned i=0; i<16; ++i)
+				if (m.fading & (1u<<i)) synth.parts[i].set(m.fades[i]);
 		return true;
 	}
 
@@ -138,6 +142,7 @@ struct Player {
 				}
 			}
 			float v = synth.next() * state.volume * gameGain * gain;
+			for (auto &part : synth.parts) part.step(1.0/rate);
 			left[i] = std::clamp(left[i]+v,-1.f,1.f);
 			right[i] = std::clamp(right[i]+v,-1.f,1.f);
 			clock += 1000;

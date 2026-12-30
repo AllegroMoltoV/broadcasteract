@@ -8,7 +8,61 @@ using namespace act;
 int main()
 {
 	Player player;
+	{
+		// Compare both channels against isolated, uninterrupted notes of the same pitch.
+		Player duet, soft, bass;
+		LocalBank bank{};
+		Music m{};
+		m.commands = 1;
+		m.volume = -1;
+		m.fading = 1;
+		for (auto p : {&duet,&soft,&bass}) {
+			p->events.reset(new MidiEvent[3]{{0,144,69,127,0},{0,145,69,127,0},{1000,0,0,0,0}});
+			p->playing = true;
+			p->state.parts = p==&duet ? 3 : p==&soft ? 1 : 2;
+			p->state.tones[1].slot = 2;
+			p->state.volume = 1;
+		}
+		float error = 0;
+		for (int block=0; block<6; ++block) {
+			if (block<4) {
+				m.fades[0] = {block==1 || block==3 ? 1.f : 0.f,block ? .02f : 0.f};
+				CHECK(duet.apply(m,bank));
+			}
+			float a[480]{}, b[480]{}, c[480]{}, x[480]{};
+			CHECK(duet.mix(a,x,480,48000,0));
+			CHECK(soft.mix(b,x,480,48000,0));
+			CHECK(bass.mix(c,x,480,48000,0));
+			const float edges[] = {0,0,.5f,.25f,.625f,1,1};
+			for(int i=0;i<480;++i) {
+				float gain = edges[block]+(edges[block+1]-edges[block])*i/480;
+				error = (std::max)(error,std::abs(a[i]-(b[i]*gain+c[i])));
+			}
+			CHECK(duet.clock==soft.clock && duet.clock==bass.clock && duet.synth.count==2);
+		}
+		std::printf("Soft + Bass 2880 frames max error %.9g\n",error);
+		CHECK(error<1e-6f);
+		duet.rewind();
+		CHECK(duet.synth.parts[0].value==1);
+		m.fades[0]={.3f,0};
+		CHECK(duet.apply(m,bank));
+		duet.rewind();
+		CHECK(duet.synth.parts[0].value==.3f);
+		duet.reset();
+		CHECK(duet.synth.parts[0].value==1);
+	}
 	Batch packet{};
+	packet.music.commands=1;
+	packet.music.fading=1;
+	packet.music.fades[0]={1,NAN};
+	CHECK(!packet.valid(nullptr));
+	packet.music={};
+	packet.fadeCount=1;
+	packet.fades[0]={1,{0,-1}};
+	CHECK(!packet.valid(nullptr));
+	packet.fadeCount=maxOps+1;
+	CHECK(!packet.valid(nullptr));
+	packet.fadeCount=0;
 	packet.bgm = {1, 0.5f};
 	packet.se = {127, 0};
 	CHECK(packet.valid(nullptr));

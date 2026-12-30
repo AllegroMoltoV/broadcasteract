@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Generate isolated test pulses, exercise a probe build and leave three OBS fixtures."""
+"""Generate isolated test pulses and exercise a probe build."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import io
@@ -82,6 +82,30 @@ for mode in ('silent','standard','sample'):
         play += 'if(n===1){audio.bgmVolume(.5);audio.seVolume(.25);}'
     run(mode, play + 'if(n===9 || n===39 || n===100 || n===126)audio.play("fx.wav");')
 
+run("fade", """
+    if(n===1){
+        music.play("test.mid",{loop:true,parts:[1,2],tones:{1:'Soft',2:'Bass'}});
+        music.fade(1,0,0);
+    }
+    if(n===4) music.fade(1,1,.3);
+    if(n===9) music.fade(1,0,.2);
+    if(n===26) music.stop();
+    if(n===31) {h=audio.start("fx.wav",true,0); audio.fade(h,1,1);}
+    if(n===61) audio.fade(h,0,1);
+    if(n===100) audio.fade(h,1,0);
+""")
+for name, body in {
+    'fraction': 'music.fade(1.1,0,1)', 'ch0':'music.fade(0,0,0)', 'ch17':'music.fade(17,1,0)',
+    'nan':'music.fade(1,NaN,0)', 'duration':'music.fade(1,0,-1)',
+    'infinite':'audio.fade(audio.start("fx.wav",true,0),0,Infinity)',
+    'gain':'audio.fade(audio.start("fx.wav",true,0),1.01,0)',
+    'loopFlag':'audio.start("fx.wav",1,0)', 'startGain':'audio.start("fx.wav",false,-1)',
+    'unknown':'audio.fade(1,0,1)', 'extra':'music.fade(1,0,0,1)'
+}.items():
+    run('fade-'+name, body, 15, frames=1)
+for count in (125,126):
+    run('fadeLimit'+str(count), 'h=audio.start("fx.wav",true,0);music.fade(16,1,0);'
+        f'for(let i=0;i<{count};i++)audio.fade(h,.5,.2)', 0 if count==125 else 15, frames=1)
 run("truncated", "", 13, score=pulse[:-1])
 run("dense", "", 13, score=smf(bytes.fromhex("00 90 45 7f")*129 + bytes.fromhex("50 80 45 00")))
 run("badLoop", "", 13, tones=dict(pipe=dict(instrument,loopEnd=2401)))
