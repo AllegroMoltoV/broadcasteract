@@ -21,6 +21,7 @@ with zipfile.ZipFile(dist / 'broadcasteract-windows-x64.zip') as archive:
         assert archive.read('broadcasteract/' + name) == (root / 'plain' / 'Release' / name).read_bytes()
     for name in ('assets/broadcasteract-01.gif', 'assets/balance-it-01.gif', 'assets/spin-it-01.gif',
                  'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
+                 'docs/tutorial/layers.py', 'tools/pack.py', 'tools/resources.py',
                  'data/locale/en-US.ini', 'data/locale/ja-JP.ini'):
         assert archive.read('broadcasteract/' + name) == Path(name).read_bytes()
     for name in names:

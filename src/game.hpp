@@ -82,9 +82,57 @@ technique Draw {
 }
 )";
 
-static void draw(gs_texture_t *t, Rect r, const Transform *m = nullptr)
+constexpr const char spriteEffect[] = R"(
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float4 region;
+uniform float4 colorScale;
+uniform float2 halfPixel;
+uniform float grayAmount;
+sampler_state spriteSampler {
+ Filter = Linear;
+ AddressU = Clamp;
+ AddressV = Clamp;
+};
+struct Vertex {float4 pos : POSITION; float2 uv : TEXCOORD0;};
+Vertex Project(Vertex v) {
+ v.pos=mul(float4(v.pos.xyz,1.0),ViewProj);
+ return v;
+}
+float4 Shade(Vertex v) : TARGET {
+ float2 uv=region.xy+v.uv*region.zw;
+ float4 c=image.Sample(spriteSampler,clamp(uv,region.xy+halfPixel,region.xy+region.zw-halfPixel));
+ float y=dot(c.rgb,float3(0.299,0.587,0.114));
+ c.rgb=lerp(c.rgb,float3(y,y,y),grayAmount);
+ return c*colorScale;
+}
+technique Draw {
+ pass {
+  vertex_shader=Project(v);
+  pixel_shader=Shade(v);
+ }
+}
+)";
+
+static void draw(gs_texture_t *t, Rect r, const Transform *m = nullptr, gs_effect_t *shader = nullptr,
+                 const ImageStyle *style = nullptr)
 {
-	auto fx = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+	auto fx = style && style->w ? shader : obs_get_base_effect(OBS_EFFECT_DEFAULT);
+	if (style && style->w) {
+		float w = float(gs_texture_get_width(t)), h = float(gs_texture_get_height(t));
+		auto &s = *style;
+		vec4 rect, color;
+		vec2 half;
+		vec2_set(&half, .5f/w, .5f/h);
+		vec4_set(&rect, s.x/w, s.y/h, s.w/w, s.h/h);
+		// OBS composites premultiplied pixels, including partially transparent edges.
+		float scale = s.opacity/255;
+		vec4_set(&color, (s.tint>>16)*scale, ((s.tint>>8)&255)*scale, (s.tint&255)*scale, s.opacity);
+		gs_effect_set_vec4(gs_effect_get_param_by_name(fx,"region"), &rect);
+		gs_effect_set_vec4(gs_effect_get_param_by_name(fx,"colorScale"), &color);
+		gs_effect_set_vec2(gs_effect_get_param_by_name(fx,"halfPixel"), &half);
+		gs_effect_set_float(gs_effect_get_param_by_name(fx,"grayAmount"), float(s.grayscale));
+	}
 	gs_matrix_push();
 	if (m && (m->a != 1 || m->b || m->c || m->d != 1 || m->x || m->y)) {
 		matrix4 mat;
@@ -143,6 +191,9 @@ inline bool validInput(obs_source_t *owner, obs_source_t *candidate)
 }
 struct Game {
 	Overlay overlay;
+	gs_effect_t *sprite = nullptr;
+	int64_t drawTime = 0;
+	unsigned drawCount = 0, lagStart = 0, frameStart = 0;
 	Soundboard sound;
 	Storage storage;
 #ifdef ACT_PROBE
@@ -151,15 +202,20 @@ struct Game {
 #endif
 	void drawOverlay()
 	{
+		auto measured = sound.resources.row ? stamp() : 0;
 #ifdef ACT_PROBE
 		auto start = stamp();
 #endif
 		for (unsigned i = 0; i < overlay.count; ++i) {
 			const auto &item = overlay.draws[i];
 			if (item.texture)
-				draw(item.texture, item.rect, &item.transform);
+				draw(item.texture, item.rect, &item.transform, sprite, &item.style);
 			else if (manual && visible)
 				draw(gs_texrender_get_texture(visible->image), item.rect, &item.transform);
+		}
+		if (measured) {
+			drawTime += stamp() - measured;
+			++drawCount;
 		}
 #ifdef ACT_PROBE
 		maxDraw = (std::max)(maxDraw, stamp() - start);
@@ -244,6 +300,7 @@ struct Game {
 			loadError = error;
 			dock->loadFailed = error;
 			status = value;
+			sound.resources.state(value,session);
 		}
 		obs_source_update_properties(owner);
 	}
@@ -358,6 +415,12 @@ struct Game {
 #endif
 	void endRun(unsigned reason)
 	{
+		if (drawCount) {
+			blog(LOG_INFO, "Broadcasteract overlay draws=%u mean_ms=%.6f frames=%u lagged=%u",
+			     drawCount, ms(drawTime)/drawCount, obs_get_total_frames()-frameStart,
+			     obs_get_lagged_frames()-lagStart);
+			drawTime = drawCount = 0;
+		}
 #ifdef ACT_TRACE
 		if (client)
 			logTiming();
@@ -478,6 +541,10 @@ struct Game {
 		}
 		if (stage == Stage::Starting) {
 			stage = Stage::Playing;
+			if (sound.resources.row) {
+				frameStart = obs_get_total_frames();
+				lagStart = obs_get_lagged_frames();
+			}
 			publish(2);
 			blog(LOG_INFO, "Broadcasteract running %ux%u input=%d", canvasW.load(), canvasH.load(),
 			     int(input != nullptr));
@@ -508,7 +575,14 @@ struct Game {
 			maxJs = (std::max)(maxJs, client->result.jsTicks);
 #endif
 			if(client->result.mediaChanged) overlay.clear();
-			bool ok = overlay.prepare(batch, *client->bank, times);
+			bool ok = true;
+			for (unsigned i=0; !sprite && i<batch.count; ++i) {
+				if (!batch.ops[i].style.w) continue;
+				sprite = gs_effect_create(spriteEffect, "broadcasteract-sprite.effect", nullptr);
+				ok = sprite != nullptr;
+				break;
+			}
+			ok = ok && overlay.prepare(batch, *client->bank, times);
 #ifdef ACT_PROBE
 			const auto prepared = stamp();
 #endif
@@ -552,6 +626,7 @@ struct Game {
 			visible = pending;
 			pending = nullptr;
 			++completed;
+			sound.resources.frame(*client->bank,batch,completed);
 #ifdef ACT_TRACE
 			if (visible)
 				observation.commit(finished - visible->captured);
@@ -592,7 +667,7 @@ struct Game {
 	unsigned captures = 0, repeats = 0, invalid = 0;
 	void (*present)(const Frame &, double, double) = nullptr;
 #endif
-	explicit Game(obs_source_t *s) : owner(s), dock(connectDock(s?obs_source_get_uuid(s):nullptr)),
+	explicit Game(obs_source_t *s) : sound(s?obs_source_get_uuid(s):nullptr), owner(s), dock(connectDock(s?obs_source_get_uuid(s):nullptr)),
 		command(dock->command),status(dock->status) {}
 	bool request(const char *name)
 	{
@@ -653,9 +728,10 @@ struct Game {
 	~Game()
 	{
 		detach();
-		if (reducer) {
+		if (reducer || sprite) {
 			obs_enter_graphics();
-			gs_effect_destroy(reducer);
+			if (reducer) gs_effect_destroy(reducer);
+			if (sprite) gs_effect_destroy(sprite);
 			obs_leave_graphics();
 		}
 	}
@@ -675,6 +751,7 @@ struct Game {
 				queued.reset(obs_data_create());
 				obs_data_apply(queued.get(), settings);
 				status = 5;
+				sound.resources.state(5,session);
 				return;
 			}
 			queued.reset();

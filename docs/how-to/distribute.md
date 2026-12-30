@@ -4,6 +4,10 @@
 
 ## 配布するファイルを作る
 
+`bundleSlot`を使う場合、手順1〜3を[共通JSを含む梱包手順](../tutorial/layers.md)に替えます。生成した本編にGPL-2.0-or-laterのコードが入ります。配布条件と添付物を確認してください。
+
+共通JSを含めない場合、[素材の取得と解放](../reference/addon.md#選択と解放)を本編で直接行います。`pack.py`を使わず、編集元を次の手順で梱包します。
+
 1. エクスプローラーの「表示」→「表示」→「ファイル名拡張子」をオンにします。
 2. 制作フォルダーを開き、`manifest.json` と `main.js`、使用する `images`、`audio`、`data`、`music` を選び、右クリックで ZIP に圧縮します。親フォルダーごと圧縮すると、ゲームの直下にマニフェストがなくなります。
 3. ZIP を開いて直下に 2 ファイルが見えることを確認し、閉じます。拡張子を含めて `Example.bactgame` のように変更します。末尾に `.zip` が残ると選べません。
@@ -29,9 +33,9 @@
 
 [制作例](../tutorial/first-game.md) の映像入力を使う作品の例です。作品名、動作確認した版、入力、操作、素材の表記を実際の作品に合わせます。リンク先には公開ページの URL を使います。
 
-> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.6.0 で確認。API 版 3。
+> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.7.0 で確認。API 版 3。
 >
-> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.6.0) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/how-to/play.md)
+> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.7.0) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/how-to/play.md)
 >
 > ダウンロードした Example.bactgame を保存し、OBS のソースに Broadcasteract を追加します。「ゲームパッケージ」で保存したファイルを選び、「映像入力 player」に背景が透明なアバターのシーンを指定してください。マイクは不要です。
 >

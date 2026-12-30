@@ -1,17 +1,17 @@
-## Play Standard MIDI Files with built-in tones and WAV instruments
+## Reuse images and inspect resource usage
 
-Game creators can switch parts in sync, loop a performance and control its volume. Use five built-in tones or add a WAV instrument. Sound effects take priority within the eight-voice limit.
+Crop, tint, desaturate and fade images in one draw call. Switch costumes and stages with an optional JavaScript helper. Inspect resource usage as JSON on the same PC when diagnostics are enabled. Existing API version 3 games still work.
 
-Close OBS and install the Windows x64 plugin ZIP. Existing API version 3 games still work. To try MIDI playback, open `docs/tutorial/MidiLab.bactgame` inside the extracted plugin folder as a Game Package. No MIDI device is required.
+Install the Windows x64 plugin ZIP with OBS closed. The ZIP includes the Layers tutorial and tools. The optional `pack.py` tool embeds GPL-2.0-or-later JavaScript in your game. You can also manage assets directly and package your game without the helper.
 
-[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/how-to/play.md) · [Music tutorial](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/tutorial/music.md) · [Music API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/reference/music.md)
+[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/how-to/play.md) · [Layers tutorial](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/tutorial/layers.md) · [API and diagnostics](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/reference/layers.md)
 
 ---
 
-## 標準MIDIの演奏とWAV楽器に対応しました
+## 画像の再利用と資源使用量の確認に対応しました
 
-ゲーム制作者が再生位置を保ったままパートを切り替え、演奏を繰り返したり音量を調整したりできます。標準5音色とWAV楽器を組み合わせて使えます。同時に鳴らせる8音の中で効果音を優先します。
+画像の切り出し、白黒化、着色、不透明度の調整を1回の描画で組み合わせられます。任意の共通JSで衣装やステージを切り替えられます。診断を有効にすると、同じPCで使用量をJSON形式で取得できます。既存のAPI版3のゲームも引き続き使えます。
 
-OBSを終了してWindows x64版の本体ZIPを導入してください。API版3のゲームを引き続き使えます。演奏を試すには、展開した本体フォルダーの `docs/tutorial/MidiLab.bactgame` を「ゲームパッケージ」で選びます。MIDI機器は不要です。
+OBSを終了してWindows x64版の本体ZIPを導入してください。本体ZIPに実習と制作ツールを同梱しました。任意の`pack.py`を使うとゲームにGPL-2.0-or-laterの共通JSが入ります。素材を直接管理し、共通JSを含めずに梱包する方法も選べます。
 
-[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/how-to/play.md) · [演奏の実習](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/tutorial/music.md) · [演奏API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.6.0/docs/reference/music.md)
+[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/how-to/play.md) · [衣装とステージの実習](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/tutorial/layers.md) · [APIと診断](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/reference/layers.md)

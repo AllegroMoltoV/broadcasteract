@@ -4,6 +4,24 @@ import concurrent.futures, subprocess, sys, tempfile, time
 from pathlib import Path
 
 build = Path(sys.argv[1]).resolve()
+
+# Exercise the local reader without OBS or the game's JavaScript.
+import runpy, uuid
+reader = runpy.run_path(str(Path(__file__).resolve().parents[1]/'tools/resources.py'))
+now = reader['k'].GetTickCount64()
+def snapshot(state, age, generation):
+    values = [64, 30000000, 33554432, 120, 7, 1, 128]
+    raw = reader['ROW'].pack(2, str(uuid.uuid4()).encode(), state, 3, now-age, 42,
+                             *values, *values, 2, 7, 1, 8, generation, now)
+    return reader['decode'](1,raw,10000)
+current = snapshot(2,0,3)
+assert current['current']['commands']==128 and current['voices']['total']==8
+assert snapshot(2,0,2)['voices'] is None
+stale = snapshot(2,11000,3)
+assert stale['state']=='stale' and stale['current'] is None and stale['voices']['total']==8
+stopped = snapshot(0,0,3)
+assert stopped['current'] is None and stopped['voices'] is None and stopped['voicePeak']==8
+
 with tempfile.TemporaryDirectory(dir=build) as tmp:
     root = Path(tmp)
     subprocess.run([sys.executable, 'tests/media.py', tmp], check=True)

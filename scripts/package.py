@@ -20,7 +20,8 @@ def package(build, output):
                  'assets/balance-it-01.gif','assets/spin-it-01.gif','CMakeLists.txt',
                  'tests/local.py','tests/installed.py','tests/local.lua','tests/capture.lua',
                  'tests/sweep.hpp','tests/extended.hpp','tests/scenarios.md','src/session.hpp',
-                 'src/package.hpp','src/output.hpp'):
+                 'src/package.hpp','src/output.hpp','src/resources.hpp',
+                 'tools/resources.py','tools/pack.py','docs/tutorial/layers.py'):
         files[name] = root/name
     for path in (root/'docs').rglob('*.md'):
         files[path.relative_to(root).as_posix()] = path

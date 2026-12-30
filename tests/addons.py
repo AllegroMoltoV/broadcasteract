@@ -213,6 +213,64 @@ def lifecycle(root):
     assert b'bank=2097152 ' in result.stdout,result
     print(result.stdout.decode())
 
+    # Same real worker and DLC, using only the creator's packaged helper.
+    source = root/'source'
+    (source/'images').mkdir(parents=True)
+    with ZipFile(base) as z:
+        for name in ('manifest.json', 'images/resident.png'):
+            (source/name).write_bytes(z.read(name))
+    main = b"""
+    const stage=bundleSlot(), outfit=bundleSlot(), keep=bundleSlot();
+    let n=0, current;
+    function start(){}
+    function update(){
+        current=stage.poll();
+        const hat=outfit.poll(), held=keep.poll();
+        if(n===0){
+            stage.select('routes','broken');stage.clear();
+            stage.select('routes','b');stage.select('routes','a');
+            keep.select('routes','a');outfit.select('routes','hat');n++;
+        }else if(n===1 && current && hat && held){
+            if(current.files[0]!=='a.png')throw Error('late');
+            stage.select('routes','b');n++;
+        }else if(n===2 && stage.error){
+            if(stage.error!=='in-use')throw Error('shared');
+            keep.clear();stage.select('routes','b');n++;
+        }else if(n===3 && current){
+            if(stage.error || current.files[0]!=='b.png')throw Error('retry');
+            outfit.clear();stage.select('routes','huge');n++;
+        }else if(n===4 && stage.error){
+            if(stage.error!=='limit')throw Error('size');
+            stage.select('routes','broken');n++;
+        }else if(n===5 && stage.error){
+            for(let i=0;i<70;++i){stage.select('routes','unknown');stage.poll()}
+            stage.select('routes','a');n++;
+        }else if(n===6 && current){stage.clear();n++}
+    }
+    function render(){
+        if(current?.ready) draw.image(current.image(current.files[0]),0,0,2,2,{opacity:.5});
+        else draw.image("resident.png",0,0,1,1);
+    }
+    function stop(){if(n!==7)throw Error("slot")}
+    """
+    (source/'main.js').write_bytes(main)
+    pack = Path(__file__).resolve().parents[1]/'tools/pack.py'
+    target = root/'slot.bactgame'
+    cmd = [sys.executable, pack, source, target]
+    subprocess.run(cmd, check=True)
+    assert subprocess.run(cmd, capture_output=True).returncode != 0
+    edit = main + b'// creator edit'
+    (source/'main.js').write_bytes(edit)
+    subprocess.run([*cmd, '--replace'], check=True)
+    assert (source/'main.js').read_bytes() == edit
+    with ZipFile(target) as z:
+        code = z.read('main.js')
+        assert code.startswith(edit) and code.count(b'function bundleSlot(') == 1
+    result=subprocess.run([build/'worker-test.exe',build/'broadcasteract-worker.exe',target,'500'],
+                          capture_output=True,timeout=30)
+    assert result.returncode == 0 and b'bank=2097152 ' in result.stdout,result
+    print('bundleSlot', result.stdout.decode())
+
 
 with TemporaryDirectory(dir=build) as tmp:
     lifecycle(Path(tmp))

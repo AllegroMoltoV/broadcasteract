@@ -4,7 +4,7 @@
 
 ## 制作環境
 
-[Broadcasteract v0.6.0](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.6.0)と[同じ版のソースコード](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.6.0.zip)と Python 3 を用意する。サンプルはソースコードの `samples/extension/` にある。Python の標準ライブラリだけを使う。
+[Broadcasteract v0.7.0](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.7.0)と[同じ版のソースコード](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.7.0.zip)と Python 3 を用意する。サンプルはソースコードの `samples/extension/` にある。Python の標準ライブラリだけを使う。
 
 リポジトリのルートで次のコマンドを実行する。生成先には空のフォルダーを指定する。既存ファイルの上書きを防ぐため、同名のファイルがあると処理が停止する。
 

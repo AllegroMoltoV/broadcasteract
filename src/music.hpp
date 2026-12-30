@@ -110,11 +110,13 @@ struct Player {
 		synth.start(e.a,e.b,rate,color,effects,int(ch));
 	}
 
-	bool mix(float *left, float *right, unsigned frames, unsigned rate, unsigned effects)
+	bool mix(float *left, float *right, unsigned frames, unsigned rate, unsigned effects, unsigned *high=nullptr)
 	{
 		std::unique_lock<std::mutex> guard(lock, std::try_to_lock);
+		if(high && !guard) *high=UINT_MAX;
 		if (!guard || !playing || rate < 8000) return false;
 		synth.reserveEffects(effects);
+		if(high) *high=synth.count;
 		for (unsigned i=0; i<frames; ++i) {
 			while (uint64_t(events[index].ms) * rate <= clock) {
 				auto e = events[index++];
@@ -126,7 +128,10 @@ struct Player {
 					}
 					clock -= uint64_t(e.ms) * rate;
 					rewind();
-				} else dispatch(e, rate, effects);
+				} else {
+					dispatch(e, rate, effects);
+					if(high && synth.count>*high) *high=synth.count;
+				}
 			}
 			float v = synth.next() * state.volume;
 			left[i] = std::clamp(left[i]+v,-1.f,1.f);

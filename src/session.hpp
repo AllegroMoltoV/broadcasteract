@@ -111,12 +111,22 @@ struct Levels {
 	float rms, peak;
 	uint32_t available;
 };
+struct ImageStyle {
+	unsigned x, y, w, h, tint, grayscale;
+	float opacity;
+	bool valid(const Asset &a) const
+	{
+		return w && h && w <= a.w && h <= a.h && x <= a.w - w && y <= a.h - h &&
+		       tint <= 0xffffff && grayscale <= 1 && opacity >= 0 && opacity <= 1;
+	}
+};
 struct Op {
 	Transform transform;
 	Kind kind;
 	unsigned id;
 	Rect r;
 	char text[128];
+	ImageStyle style;
 };
 struct Batch {
 	Music music;
@@ -152,6 +162,8 @@ struct Batch {
 				return false;
 			if (o.kind != Kind::Video && o.kind != Kind::Text &&
 			    (!b || o.id >= b->count || b->items[o.id].kind != o.kind))
+				return false;
+			if (o.style.w && (o.kind != Kind::Image || !o.style.valid(b->items[o.id])))
 				return false;
 			if (o.kind == Kind::Sound) {
 				if (++voices > maxVoices)
