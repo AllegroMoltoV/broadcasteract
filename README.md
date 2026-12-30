@@ -8,6 +8,10 @@ Make your broadcast interactive.
 
 [English](#english) · [日本語](#日本語)
 
+[Fade tutorial for v0.9.0](docs/tutorial/music.md#フェードを試す) · [パートと効果音をフェードする](docs/tutorial/music.md#フェードを試す)
+
+Use the plugin and worker from the same ZIP. / 同じZIPに入っている本体とワーカーを一緒に更新してください。
+
 Also listed on [Plugin Soko-kun](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract?lang=en). / [配信プラグイン倉庫くん](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract) にも掲載しています。
 
 ## English
@@ -90,21 +94,21 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/broadcasteract-windows-x64.zip)
-- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Dodge-It.bactgame)
-- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Balance-It.bactgame)
-- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Spin-It.bactgame)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/broadcasteract-windows-x64.zip)
+- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Dodge-It.bactgame)
+- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Balance-It.bactgame)
+- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Spin-It.bactgame)
 
 <details>
 <summary>Verify the downloaded files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.8.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v0.9.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
 ```
 
 </details>
@@ -242,21 +246,21 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Dodge-It.bactgame)
-- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Balance-It.bactgame)
-- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.8.0/Spin-It.bactgame)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Dodge-It.bactgame)
+- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Balance-It.bactgame)
+- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.0/Spin-It.bactgame)
 
 <details>
 <summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.8.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.9.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.8.0
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.0
 ```
 
 </details>

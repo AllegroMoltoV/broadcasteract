@@ -48,6 +48,7 @@ int main(int argc, char **argv)
 		p->reply.mediaChanged=0;
 		p->reply.save.length = 0;
 		p->reply.batch.count = 0;
+		p->reply.batch.fadeCount = 0;
 		p->reply.batch.bgm = {};
 		p->reply.batch.se = {};
 		p->reply.batch.music = {};

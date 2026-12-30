@@ -46,9 +46,87 @@ void volumeMix()
 	check(mixed.player.gameGain==1 && mixed.gameSe==1,"reset session gains");
 }
 
+void fadeMix()
+{
+	constexpr unsigned frames = AUDIO_OUTPUT_FRAMES;
+	constexpr float block = frames/32000.f;
+	LocalBank bank{};
+	bank.data.reset(new uint8_t[6 + frames*2]);
+	const int16_t pcm[] = {4096,2048,6144};
+	memcpy(bank.data.get(),pcm,6);
+	memset(bank.data.get()+6,8,frames*2);
+	bank.items[0] = {Kind::Sound,0,6,8000,1};
+	bank.items[1] = {Kind::Sound,6,frames*2,32000,1};
+	Soundboard board;
+	Batch batch{};
+	batch.se = {1,.5f};
+	batch.count = 3;
+	for (unsigned i=0;i<3;++i) batch.ops[i].kind = Kind::Sound;
+	batch.ops[0].playback = {1,1,0};
+	batch.ops[1].playback = {2,1,.5f};
+	batch.ops[2].id = 1;
+	batch.fadeCount = 1;
+	batch.fades[0] = {1,{1,2*block}};
+	float error = 0;
+	unsigned consumed = 0;
+	auto render = [&](float begin, float end, float dock, unsigned expected) {
+		check(board.play(batch,bank),"apply effect update");
+		float data[frames]{};
+		audio_output_data out{};
+		out.data[0]=data;
+		uint64_t ts=0;
+		check(board.mix(&ts,&out,1,32000,1,dock),"loop mix");
+		for (unsigned i=0;i<frames;++i) {
+			float gain = begin+(end-begin)*i/frames;
+			float target = (pcm[((consumed+i)/4)%3]*(gain+.5f)+(consumed?0:2056))/32768.f*.5f*dock;
+			error = (std::max)(error,std::abs(target-data[i]));
+		}
+		consumed += frames;
+		unsigned live = 0;
+		for (auto &v : board.voices) live += v.ticket.load()!=0;
+		check(live==expected,"independent effect slots");
+		batch.count = 0;
+	};
+	render(0,.5f,.5f,2);
+	batch.fades[0]={1,{0,2*block}};
+	render(.5f,.25f,1,2);
+	batch.fades[0]={1,{1,2*block}};
+	render(.25f,.625f,0,2);
+	batch.fadeCount=0;
+	render(.625f,1,1,2);
+	batch.fadeCount=1;
+	batch.fades[0]={1,{0,block}};
+	render(1,0,1,1);
+	blog(LOG_INFO,"ACT fade frames=%u max_error=%.9g",consumed,error);
+	check(error<1e-6f,"effect ramp PCM");
+	batch.fadeCount=0;
+	batch.count=7;
+	for (unsigned i=0;i<7;++i) {
+		batch.ops[i].kind=Kind::Sound;
+		batch.ops[i].id=0;
+		batch.ops[i].playback={i+3,1,.25f};
+	}
+	check(board.play(batch,bank),"reuse seven slots");
+	batch.count=1;
+	check(!board.play(batch,bank),"reject ninth effect");
+	batch.count=0;
+	batch.fadeCount=1;
+	batch.fades[0]={1,{0,0}};
+	check(board.play(batch,bank),"ignore old ID");
+	float data[frames]{};
+	audio_output_data out{};
+	out.data[0]=data;
+	uint64_t ts=0;
+	check(board.mix(&ts,&out,1,32000) && board.voices[0].ticket && board.voices[0].gain.value==.25f,
+	      "old stop cannot affect reused slot");
+	board.stop();
+	check(!board.mix(&ts,&out,1,32000),"stop all loops");
+}
+
 void musicProbe(obs_source_t *source, obs_scene_t *scene)
 {
 	volumeMix();
+	fadeMix();
 	auto wait = [](int status) {
 		for (int i=0; i<60; ++i) {
 			Sleep(50);
@@ -60,7 +138,7 @@ void musicProbe(obs_source_t *source, obs_scene_t *scene)
 		std::vector<float> data;
 		size_t used = 0;
 	};
-	for (auto mode : {"silent","standard","sample"}) {
+	for (auto mode : {"silent","standard","fade","sample"}) {
 		auto settings = obs_data_create();
 		auto path = dir / (std::string(mode)+".bactgame");
 		obs_data_set_string(settings,"package",path.u8string().c_str());

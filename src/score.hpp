@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <cstdint>
+#include <cmath>
 #include <cstring>
 namespace act {
 struct MidiEvent {
@@ -39,10 +40,19 @@ inline bool validScore(const uint8_t *bytes, unsigned size)
 struct Instrument {
 	unsigned slot, root, begin, end;
 };
+struct Fade {
+	float target, seconds;
+	bool valid() const
+	{
+		return target >= 0 && target <= 1 && seconds >= 0 && std::isfinite(seconds);
+	}
+};
 struct Music {
 	enum { Keep, Play, Stop };
 	unsigned commands, action, song, loop, parts, changes;
 	float volume;
 	Instrument tones[16];
+	unsigned fading;
+	Fade fades[16];
 };
 } // namespace act

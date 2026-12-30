@@ -21,6 +21,12 @@ struct Soundboard {
 	explicit Soundboard(const char *uuid=nullptr) : resources(uuid) {}
 	struct Voice {
 		std::atomic<uint64_t> ticket{0};
+		// Only the producer reads the ID. A request can arrive while the mixer owns the ticket.
+		uint64_t playback = 0;
+		static_assert(std::atomic<Fade>::is_always_lock_free);
+		std::atomic<Fade> pending{Fade{-1,0}};
+		Ramp gain;
+		bool loop, stopping;
 		uint64_t epoch, position;
 		unsigned rate, channels, frames;
 		std::unique_ptr<int16_t[]> samples;
@@ -52,8 +58,18 @@ struct Soundboard {
 		unsigned available = 0, requested = 0;
 		for (unsigned i = 0; i < batch.count; ++i)
 			requested += batch.ops[i].kind == Kind::Sound;
-		if (!requested)
-			return true;
+		auto send = [&](Voice &v) {
+			if (!v.playback) return;
+			for (unsigned j=batch.fadeCount; j>0; --j) {
+				auto &request = batch.fades[j-1];
+				if (request.id != v.playback) continue;
+				v.pending.store(request.fade);
+				break;
+			}
+		};
+		if (batch.fadeCount)
+			for (auto &v : voices) send(v);
+		if (!requested) return true;
 		Voice *slots[maxVoices];
 		for (auto &v : voices) {
 			if (v.ticket.load())
@@ -86,6 +102,12 @@ struct Soundboard {
 			v->frames = a.size / (2 * a.h);
 			v->epoch = current;
 			v->position = 0;
+			v->playback = o.playback.id;
+			v->loop = o.playback.loop != 0;
+			v->stopping = false;
+			v->gain.set({v->playback ? o.playback.volume : 1.f,0});
+			v->pending.store({-1,0});
+			send(*v);
 			v->ticket.store(++last);
 		}
 		published.store(last);
@@ -115,17 +137,28 @@ struct Soundboard {
 				continue;
 			}
 			++effects;
+			auto request = v.pending.exchange({-1,0});
+			if (request.target >= 0) {
+				v.gain.set(request);
+				v.stopping = request.target == 0;
+			}
+			const uint64_t end = uint64_t(v.frames)*rate;
 			for (unsigned j = 0; j < AUDIO_OUTPUT_FRAMES; ++j) {
+				if (v.stopping && !v.gain.duration) break;
+				if (v.position >= end) {
+					if (!v.loop) break;
+					v.position %= end;
+				}
 				auto frame = v.position / rate;
-				if (frame >= v.frames)
-					break;
 				auto ptr = v.samples.get() + frame * v.channels;
-				stereo[0][j] += ptr[0] / 32768.f * se;
-				stereo[1][j] += ptr[v.channels - 1] / 32768.f * se;
+				stereo[0][j] += ptr[0] / 32768.f * v.gain.value * se;
+				stereo[1][j] += ptr[v.channels - 1] / 32768.f * v.gain.value * se;
+				v.gain.step(1.0/rate);
 				v.position += v.rate;
 				any = true;
 			}
-			v.ticket.store(v.position / rate >= v.frames ? 0 : id);
+			bool finished = (!v.loop && v.position >= end) || (v.stopping && !v.gain.duration);
+			v.ticket.store(finished ? 0 : id);
 			// A stop concurrent with mixing may have skipped this owned slot.
 			if (current != epoch.load())
 				v.ticket.compare_exchange_strong(id, 0);

@@ -120,6 +120,12 @@ struct ImageStyle {
 		       tint <= 0xffffff && grayscale <= 1 && opacity >= 0 && opacity <= 1;
 	}
 };
+constexpr uint64_t maxPlayback = (uint64_t{1} << 53) - 1; // JS Number safe integer
+struct Playback {
+	uint64_t id;
+	unsigned loop;
+	float volume;
+};
 struct Op {
 	Transform transform;
 	Kind kind;
@@ -127,6 +133,7 @@ struct Op {
 	Rect r;
 	char text[128];
 	ImageStyle style;
+	Playback playback;
 };
 struct VolumeChange {
 	unsigned commands;
@@ -141,13 +148,27 @@ struct Batch {
 	Music music;
 	unsigned count;
 	Op ops[maxOps];
-	unsigned commands() const { return count + music.commands + bgm.commands + se.commands; }
+	struct EffectFade {
+		uint64_t id;
+		Fade fade;
+	};
+	unsigned fadeCount;
+	EffectFade fades[maxOps];
+	unsigned commands() const { return count + music.commands + bgm.commands + se.commands + fadeCount; }
 	bool valid(const BankHeader *b) const
 	{
 		const auto &m = music;
 		if (m.commands > maxOps || m.action > 2 || m.parts > 65535 || m.changes > 65535 ||
 		    m.loop > 1 || !((m.volume == -1 && m.action != Music::Play) || (m.volume >= 0 && m.volume <= 1)))
 			return false;
+		if (m.fading > 65535 || fadeCount > maxOps) return false;
+		unsigned changed = 0;
+		for (unsigned i=0; i<16; ++i)
+			if (m.fading & (1u<<i)) {
+				if (!m.fades[i].valid() || ++changed > m.commands) return false;
+			}
+		for (unsigned i=0; i<fadeCount; ++i)
+			if (!fades[i].id || fades[i].id > maxPlayback || !fades[i].fade.valid()) return false;
 		if (m.action == Music::Play) {
 			if (!m.commands || !b || m.song >= b->count || b->items[m.song].kind != Kind::Midi)
 				return false;
@@ -176,7 +197,9 @@ struct Batch {
 			if (o.style.w && (o.kind != Kind::Image || !o.style.valid(b->items[o.id])))
 				return false;
 			if (o.kind == Kind::Sound) {
-				if (++voices > maxVoices)
+				const auto &p = o.playback;
+				if (++voices > maxVoices || p.id > maxPlayback || p.loop > 1 ||
+				    !(p.volume >= 0 && p.volume <= 1) || (!p.id && (p.loop || p.volume)))
 					return false;
 				continue;
 			}

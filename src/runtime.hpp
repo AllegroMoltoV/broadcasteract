@@ -12,6 +12,7 @@
 #include "physics.hpp"
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <chrono>
 #include <algorithm>
@@ -174,6 +175,7 @@ public:
 	const ToneMap *tones = nullptr;
 	const Bank *media = nullptr;
 	unsigned musicLease = 0;
+	uint64_t lastPlayback = 0;
 	bool musicCommand(json_t *a)
 	{
 		auto &m = batch->music;
@@ -206,6 +208,7 @@ public:
 		    !json_is_integer(arg(4)) || json_integer_value(arg(4)) < 0 || json_integer_value(arg(4)) > 65535 ||
 		    json_array_size(arg(5)) != 16) return false;
 		m.action = Music::Play;
+		m.fading = 0;
 		m.loop = json_is_true(arg(2));
 		m.volume = float(json_number_value(arg(3)));
 		if (!(json_number_value(arg(3)) >= 0 && json_number_value(arg(3)) <= 1)) return false;
@@ -245,6 +248,49 @@ public:
 		}
 		return true;
 	}
+	static JSValue startEffect(JSContext *c, JSValueConst th, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		double initial;
+		if (n != 3 || !JS_IsBool(a[1]) || !JS_IsNumber(a[2]) || JS_ToFloat64(c,&initial,a[2]) ||
+		    !(initial >= 0 && initial <= 1) || s->lastPlayback == maxPlayback) {
+			s->bad = true;
+			return JS_ThrowTypeError(c,"Invalid playback");
+		}
+		auto result = emit<Kind::Sound>(c,th,1,a);
+		if (JS_IsException(result)) return result;
+		auto &o = s->batch->ops[s->batch->count-1];
+		o.playback = {++s->lastPlayback, unsigned(JS_ToBool(c,a[1])), float(initial)};
+		return JS_NewFloat64(c,double(o.playback.id));
+	}
+	template<bool Part>
+	static JSValue fade(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing || !s->batch) return wrongPhase(c);
+		double id, value, seconds;
+		auto number = [&](int i, double &v) {
+			return JS_IsNumber(a[i]) && !JS_ToFloat64(c,&v,a[i]) && std::isfinite(v);
+		};
+		if (n != 3 || !number(0,id) || id < 1 || id > (Part ? 16 : s->lastPlayback) ||
+		    id != floor(id) || !number(1,value) || value < 0 || value > 1 ||
+		    !number(2,seconds) || seconds < 0 || seconds > (std::numeric_limits<float>::max)() ||
+		    s->batch->commands() >= maxOps) {
+			s->bad = true;
+			return JS_ThrowTypeError(c,"Invalid fade");
+		}
+		Fade change{float(value),float(seconds)};
+		auto &b = *s->batch;
+		if constexpr (Part) {
+			const unsigned ch = unsigned(id)-1;
+			++b.music.commands;
+			b.music.fading |= 1u << ch;
+			b.music.fades[ch] = change;
+		} else {
+			b.fades[b.fadeCount++] = {uint64_t(id),change};
+		}
+		return JS_UNDEFINED;
+	}
 	template<bool Bgm>
 	static JSValue volume(JSContext *c, JSValueConst, int n, JSValueConst *a)
 	{
@@ -281,7 +327,7 @@ public:
 	}
 	bool installMusic(JSValue global)
 	{
-		constexpr char api[] = R"JS((send => {
+		constexpr char api[] = R"JS(((send,fade) => {
 			const encode = JSON.stringify;
 			return Object.freeze({
 				play(file, {loop=false, volume=1, parts, tones={}}={}) {
@@ -299,6 +345,7 @@ public:
 					send(encode(["play",file,loop,volume,mask,ids]));
 				},
 				enable(ch,on){send(encode(["enable",ch,on]))},
+				fade,
 				volume(v){send(encode(["volume",v]))},
 				stop(){send(encode(["stop"]))}
 			});
@@ -306,7 +353,9 @@ public:
 		auto make = JS_Eval(ctx,api,sizeof(api)-1,"music.js",JS_EVAL_TYPE_GLOBAL);
 		if (JS_IsException(make)) return false;
 		auto native = JS_NewCFunction(ctx,musicCall,"music",1);
-		auto obj = JS_Call(ctx,make,JS_UNDEFINED,1,&native);
+		JSValue args[] = {native, JS_NewCFunction(ctx,fade<true>,"fade",3)};
+		auto obj = JS_Call(ctx,make,JS_UNDEFINED,2,args);
+		JS_FreeValue(ctx,args[1]);
 		JS_FreeValue(ctx,make);
 		JS_FreeValue(ctx,native);
 		return !JS_IsException(obj) && JS_SetPropertyStr(ctx,global,"music",obj)>=0;
@@ -576,6 +625,8 @@ public:
 			JS_SetPropertyStr(ctx, draw, "image", JS_NewCFunction(ctx, emit<Kind::Image>, "image", 5));
 			JS_SetPropertyStr(ctx, draw, "text", JS_NewCFunction(ctx, emit<Kind::Text>, "text", 4));
 			JS_SetPropertyStr(ctx, audio, "play", JS_NewCFunction(ctx, emit<Kind::Sound>, "play", 1));
+			JS_SetPropertyStr(ctx, audio, "start", JS_NewCFunction(ctx, startEffect, "start", 3));
+			JS_SetPropertyStr(ctx, audio, "fade", JS_NewCFunction(ctx, fade<false>, "fade", 3));
 			JS_SetPropertyStr(ctx, audio, "bgmVolume", JS_NewCFunction(ctx, volume<true>, "bgmVolume", 1));
 			JS_SetPropertyStr(ctx, audio, "seVolume", JS_NewCFunction(ctx, volume<false>, "seVolume", 1));
 			{
