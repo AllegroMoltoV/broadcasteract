@@ -400,8 +400,12 @@ void run()
 		check(!strcmp(obs_data_get_string(retained, "input"), obs_source_get_uuid(input)),
 		      "ZIP rejection retains input");
 		obs_data_release(retained);
+		selectPackage("audio-only.bactgame");
+		check(waitStatus(1) && game->dock->audioUnassigned, "audio only without assignment");
+		click("start");
+		check(waitStatus(2) && game->dock->audioUnassigned, "audio only starts without assignment");
 		selectPackage("loop.bactgame");
-		check(waitStatus(1), "inspect after ZIP rejection");
+		check(waitStatus(1) && !game->dock->audioUnassigned, "clear reminder for game without inputs");
 		click("start");
 		check(waitStatus(2), "recover after rejecting ZIP during play");
 		click("stop");

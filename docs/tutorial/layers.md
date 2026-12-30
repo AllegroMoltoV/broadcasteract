@@ -1,10 +1,10 @@
 # 衣装とステージを切り替えて使用量を調べる
 
-[本体v0.9.0のZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0)とWindows x64版OBS Studio 33.0.3、Python 3.13を使います。追加のライブラリやカメラ、マイク、ソースZIPは不要です。
+[本体v0.9.1のZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.1)とWindows x64版OBS Studio 33.0.3、Python 3.13を使います。追加のライブラリやカメラ、マイク、ソースZIPは不要です。
 
 ## 1. 編集用の本編と追加パッケージを作る
 
-[専用OBSの準備手順1〜2](music.md#専用obsで確認する)に沿い、v0.9.0の本体ZIPを使います。普段使うOBSと分けてください。次の例では専用OBSを未起動の状態で`D:\Probe\LayersOBS`に置き、書き込み可能な作業フォルダーでPowerShellを開きます。
+[専用OBSの準備手順1〜2](music.md#専用obsで確認する)に沿い、v0.9.1の本体ZIPを使います。普段使うOBSと分けてください。次の例では専用OBSを未起動の状態で`D:\Probe\LayersOBS`に置き、書き込み可能な作業フォルダーでPowerShellを開きます。
 
 配布前の注意点があります。[pack.py](../../tools/pack.py)を使うと、生成したゲームパッケージの`main.js`に共通JavaScriptの`bundleSlot`が直接入ります。元の編集ファイルに変更を加えません。ツールを実行するだけの利用とは配布物の中身が異なります。
 

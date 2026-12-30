@@ -14,6 +14,9 @@ dest = Path(sys.argv[1])
 dest.mkdir(exist_ok=True)
 manifest = dict(apiVersion=3, version="1", name="Media", author="AllegroMoltoV",
                 width=1280, height=720)
+with zipfile.ZipFile(dest / "audio-only.bactgame", "w") as audio:
+    audio.writestr("manifest.json", json.dumps(dict(manifest, inputs={"mic": {"type": "audio"}})))
+    audio.writestr("main.js", "function start(){} function update(){} function render(){} function stop(){}")
 for version in (1, 2):
     with zipfile.ZipFile(dest / f"legacy{version}.bactgame", "w") as legacy:
         legacy.writestr("manifest.json", json.dumps(dict(manifest, apiVersion=version,

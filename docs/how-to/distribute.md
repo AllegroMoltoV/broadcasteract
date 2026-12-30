@@ -34,9 +34,9 @@
 
 [制作例](../tutorial/first-game.md) の映像入力を使う作品の例です。作品名、動作確認した版、入力、操作、素材の表記を実際の作品に合わせます。リンク先には公開ページの URL を使います。
 
-> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.9.0 で確認。API 版 3。
+> Example 1.0 — Windows x64、OBS Studio 33.0.3、Broadcasteract v0.9.1 で確認。API 版 3。
 >
-> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/how-to/play.md)
+> [本体の入手先](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.1) · [導入と遊び方](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.1/docs/how-to/play.md)
 >
 > ダウンロードした Example.bactgame を保存し、OBS のソースに Broadcasteract を追加します。「ゲームパッケージ」で保存したファイルを選び、「映像入力 player」に背景が透明なアバターのシーンを指定してください。マイクは不要です。
 >

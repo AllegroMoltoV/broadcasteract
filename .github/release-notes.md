@@ -1,17 +1,13 @@
-## Fade individual music parts and sound effects
+## See which inputs still need a source
 
-Use `music.fade` to bring a MIDI channel in or out without losing its place. Start a WAV with `audio.start` and use its playback ID with `audio.fade`. A looping effect uses one voice. Fading it to zero stops only that playback. Existing API version 3 games still work.
+The dock and Properties now show a reminder when a game declares an audio input and no source is selected. If both inputs are missing, the message lists both. Choose a source under Audio input in Properties, even during play. You can start and continue without audio. The reminder checks the assignment only, not the signal.
 
-Close OBS and update the plugin and worker together from the Windows x64 ZIP. The ZIP includes a single-note exercise and instructions for testing in portable OBS.
-
-[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/how-to/play.md) · [Fade tutorial](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/tutorial/music.md) · [API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/reference/music.md)
+Close OBS and update the plugin and worker together from the Windows x64 ZIP. Existing API version 3 games still work. [Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.1/docs/how-to/play.md)
 
 ---
 
-## BGMのパートごと、効果音の再生ごとにフェードできます
+## 映像入力と音声入力の未割り当てを案内します
 
-`music.fade`で演奏位置を保ったままMIDIチャンネルごとに音量を変えられます。`audio.start`でWAVを再生し、返された再生IDを`audio.fade`に渡します。反復中も発音枠は1つです。音量を0まで下げると、その再生だけが止まります。既存のAPI版3のゲームも引き続き使えます。
+ゲームが使う音声入力に音源を選んでいないと、ドックとプロパティに案内が出ます。両方とも未割り当てなら、映像と音声の両方を示します。プレイ中もプロパティの「音声入力」で音源を選べます。音声を割り当てずに開始・継続できます。この案内では音声信号の有無を判定しません。
 
-OBSを終了し、Windows x64版の同じZIPから本体とワーカーを一緒に更新してください。単音の実習と専用OBSでの確認手順を同梱しました。
-
-[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/how-to/play.md) · [フェードの実習](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/tutorial/music.md#フェードを試す) · [API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.0/docs/reference/music.md#パートと効果音のフェード)
+OBSを終了し、Windows x64版の同じZIPから本体とワーカーを一緒に更新してください。API版3のゲームを引き続き使えます。[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.1/docs/how-to/play.md)
