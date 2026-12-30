@@ -416,6 +416,9 @@ public:
 			s->bad = true;
 			return JS_ThrowTypeError(c, "Invalid media command");
 		};
+		const bool styled = K == Kind::Image && n == 6;
+		if (styled)
+			--n;
 		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->count + s->batch->music.commands >= maxOps ||
 		    n != (K == Kind::Sound			   ? 1
 			  : (K == Kind::Image || K == Kind::Video) ? 5
@@ -462,6 +465,55 @@ public:
 			v[i - 1] = float(d);
 		}
 		o.r = {v[0], v[1], v[2], v[3]};
+		if (styled) {
+			if (!s->media || o.id >= s->media->count || !JS_IsObject(a[5]) || JS_IsArray(a[5]))
+				return fail();
+			auto asset = s->media->items[o.id];
+			auto &style = o.style;
+			style = {0, 0, asset.w, asset.h, 0xffffff, 0, 1};
+			auto read = [&](const char *key, auto parse) {
+				auto value = JS_GetPropertyStr(c, a[5], key);
+				bool ok = JS_IsUndefined(value) || (!JS_IsException(value) && parse(value));
+				JS_FreeValue(c, value);
+				return ok;
+			};
+			if (!read("source", [&](JSValue rect) {
+				if (!JS_IsArray(rect)) return false;
+				auto length = JS_GetPropertyStr(c, rect, "length");
+				double d;
+				bool ok = JS_IsNumber(length) && !JS_ToFloat64(c, &d, length) && d == 4;
+				JS_FreeValue(c, length);
+				unsigned *dest[] = {&style.x, &style.y, &style.w, &style.h};
+				for (unsigned i = 0; ok && i < 4; ++i) {
+					auto e = JS_GetPropertyUint32(c, rect, i);
+					ok = JS_IsNumber(e) && !JS_ToFloat64(c, &d, e) && d >= 0 &&
+					     d <= maxDimension && d == floor(d);
+					JS_FreeValue(c, e);
+					if (ok) *dest[i] = unsigned(d);
+				}
+				return ok;
+			}) || !read("grayscale", [&](JSValue value) {
+				if (!JS_IsBool(value)) return false;
+				style.grayscale = JS_ToBool(c, value);
+				return true;
+			}) || !read("tint", [&](JSValue value) {
+				if (!JS_IsString(value)) return false;
+				size_t size;
+				auto p = JS_ToCStringLen(c, &size, value);
+				if (!p) return false;
+				bool ok = size == 7 && *p == '#' && strspn(p+1, "0123456789abcdefABCDEF") == 6;
+				if (ok) style.tint = unsigned(strtoul(p+1, nullptr, 16));
+				JS_FreeCString(c, p);
+				return ok;
+			}) || !read("opacity", [&](JSValue value) {
+				double d;
+				if (!JS_IsNumber(value) || JS_ToFloat64(c, &d, value) || !(d >= 0 && d <= 1))
+					return false;
+				style.opacity = float(d);
+				return true;
+			}) || asset.kind != Kind::Image || !style.valid(asset))
+				return fail();
+		}
 		return JS_UNDEFINED;
 	}
 	explicit Runtime(std::chrono::milliseconds budget = std::chrono::milliseconds(100)) : limit(budget) {}

@@ -31,6 +31,8 @@ def run(name, body, frames=1, fail=None, bindings=inputs, *, render="", version=
             z.writestr('manifest.json', json.dumps(dict(name=name, version="1", author="AllegroMoltoV",
                        apiVersion=version, width=1280, height=720, inputs=bindings)))
             z.writestr('main.js', script)
+            if name.startswith('sprite'):
+                z.write(Path(__file__).resolve().parents[1]/'samples/balance-it/images/mark.png', 'images/m.png')
             if name in ('playSound', 'soundInRender'):
                 path_wav = Path(__file__).resolve().parents[1] / 'samples/balance-it/audio/bell.wav'
                 z.write(path_wav, 'audio/bell.wav')
@@ -195,3 +197,10 @@ run("renderOnce", "check(i===(a||0))", frames=3, render="a=(a||0)+1")
 run("skipFinalRender", "game.end()", render="throw Error('unexpected render')")
 run("playSound", "audio.play('bell.wav')")
 run("soundInRender", "", render="audio.play('bell.wav')", fail=15)
+
+for index, style in enumerate(['{source:[0,0,1,1],opacity:0,grayscale:true,tint:"#aAbB90"}',
+                               '{source:[0,0,0,1]}', '{source:[0,0,8192,8192]}', '{source:[0.5,0,1,1]}',
+                               '{source:[-1,0,1,1]}', '{opacity:NaN}', '{opacity:1.01}', '{tint:"#ffff"}',
+                               '{grayscale:1}', '{source:[0,1,2]}', 'null']):
+    run(f'sprite{index}', '', fail=15 if index else None,
+        render=f'draw.image("m.png",0,0,10,10,{style});')

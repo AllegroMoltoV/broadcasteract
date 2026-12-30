@@ -3,6 +3,7 @@
 #include "session.hpp"
 #include "music.hpp"
 #include "process.hpp"
+#include "resources.hpp"
 #ifdef ACT_TRACE
 #include "update-trace.hpp"
 #endif
@@ -16,6 +17,8 @@
 namespace act {
 // Only the video thread publishes a slot. The mixer owns the contents until it releases the slot.
 struct Soundboard {
+	Resources resources;
+	explicit Soundboard(const char *uuid=nullptr) : resources(uuid) {}
 	struct Voice {
 		std::atomic<uint64_t> ticket{0};
 		uint64_t epoch, position;
@@ -85,6 +88,7 @@ struct Soundboard {
 	}
 	bool mix(uint64_t *ts, audio_output_data *out, size_t channels, size_t rate)
 	{
+		auto generation=resources.running.load();
 		auto last = published.load(), current = epoch.load();
 		if (current != mixEpoch) {
 			nextTime = 0;
@@ -119,7 +123,9 @@ struct Soundboard {
 			if (current != epoch.load())
 				v.ticket.compare_exchange_strong(id, 0);
 		}
-		any |= player.mix(stereo[0],stereo[1],AUDIO_OUTPUT_FRAMES,unsigned(rate),effects);
+		unsigned high=0;
+		any |= player.mix(stereo[0],stereo[1],AUDIO_OUTPUT_FRAMES,unsigned(rate),effects,generation?&high:nullptr);
+		if(generation) resources.audio(generation,effects,high);
 		if (!any || current != epoch.load()) {
 			nextTime = 0;
 			return false;
@@ -160,6 +166,7 @@ struct Overlay {
 		Transform transform;
 		Rect rect;
 		gs_texture_t *texture;
+		ImageStyle style;
 	};
 	Draw draws[maxOps]{};
 	unsigned count = 0;
@@ -317,7 +324,7 @@ struct Overlay {
 				rect.w = float(gs_texture_get_width(texture));
 				rect.h = float(gs_texture_get_height(texture));
 			}
-			draws[count++] = {o.transform, rect, texture};
+			draws[count++] = {o.transform, rect, texture, o.style};
 		}
 		return true;
 	}
