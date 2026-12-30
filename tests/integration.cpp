@@ -12,6 +12,9 @@
 #include <cmath>
 #include <sstream>
 #include <optional>
+#include <QComboBox>
+#include <QDockWidget>
+#include <QSlider>
 namespace act {
 namespace {
 std::thread test;
@@ -286,7 +289,7 @@ void run()
 	auto item = obs_scene_add(scene, source);
 	graphics([&] { game = static_cast<Game *>(obs_obj_get_data(source)); });
 	if (music) {
-		musicProbe(source);
+		musicProbe(source, scene);
 	} else if (dodge) {
 		dodgeTests(source, input, trace);
 	} else if (packages) {

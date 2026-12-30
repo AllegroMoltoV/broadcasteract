@@ -128,10 +128,20 @@ struct Op {
 	char text[128];
 	ImageStyle style;
 };
+struct VolumeChange {
+	unsigned commands;
+	float value;
+	bool valid() const
+	{
+		return commands <= maxOps && value >= 0 && value <= 1 && (commands || value == 0);
+	}
+};
 struct Batch {
+	VolumeChange bgm, se;
 	Music music;
 	unsigned count;
 	Op ops[maxOps];
+	unsigned commands() const { return count + music.commands + bgm.commands + se.commands; }
 	bool valid(const BankHeader *b) const
 	{
 		const auto &m = music;
@@ -152,7 +162,7 @@ struct Batch {
 					return false;
 			}
 		}
-		if (count > maxOps - m.commands)
+		if (count > maxOps || !bgm.valid() || !se.valid() || commands() > maxOps)
 			return false;
 		unsigned voices = 0;
 		for (unsigned i = 0; i < count; ++i) {

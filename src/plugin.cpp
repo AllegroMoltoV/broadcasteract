@@ -45,6 +45,12 @@ bool obs_module_load(void)
 	};
 	i.create = [](obs_data_t *s, obs_source_t *source) -> void * {
 		auto g = new Game(source);
+		auto percent = [s](const char *key) {
+			auto v = obs_data_has_user_value(s, key) ? obs_data_get_int(s, key) : 100;
+			return v >= 0 && v <= 100 ? int(v) : 100;
+		};
+		g->dock->bgmPercent = percent("bgmPercent");
+		g->dock->sePercent = percent("sePercent");
 		g->assign(s);
 		proc_handler_add(obs_source_get_proc_handler(source),"void broadcasteract_command(string action, out bool accepted)",
 			[](void *data,calldata_t *params) {
@@ -97,6 +103,16 @@ bool obs_module_load(void)
 		}
 		return p;
 	};
+	// OBS saves each registration separately. Avoid an update that would restart the game.
+	i.save = [](void *data, obs_data_t *s) {
+		auto &port = *static_cast<Game *>(data)->dock;
+		auto save = [s](const char *key, int value) {
+			if (value != 100 || obs_data_has_user_value(s, key))
+				obs_data_set_int(s, key, value);
+		};
+		save("bgmPercent", port.bgmPercent.load());
+		save("sePercent", port.sePercent.load());
+	};
 	i.update = [](void *g, obs_data_t *s) {
 		static_cast<Game *>(g)->assign(s);
 	};
@@ -116,7 +132,9 @@ bool obs_module_load(void)
 		static_cast<Game *>(g)->render();
 	};
 	i.audio_mix = [](void *data, uint64_t *ts, audio_output_data *out, size_t channels, size_t rate) {
-		return static_cast<Game *>(data)->sound.mix(ts, out, channels, rate);
+		auto g = static_cast<Game *>(data);
+		return g->sound.mix(ts, out, channels, rate,
+		                    g->dock->bgmPercent.load() / 100.f, g->dock->sePercent.load() / 100.f);
 	};
 	obs_register_source(&i);
 	installDock();

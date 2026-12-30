@@ -561,7 +561,7 @@ struct Game {
 			unsigned sounds = 0;
 			for (unsigned i = 0; i < batch.count; ++i)
 				sounds += batch.ops[i].kind == Kind::Sound;
-			peakOps = (std::max)(peakOps, batch.count);
+			peakOps = (std::max)(peakOps, batch.commands());
 			peakDraw = (std::max)(peakDraw, batch.count - sounds);
 			peakSound = (std::max)(peakSound, sounds);
 #endif

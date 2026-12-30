@@ -243,7 +243,7 @@ public:
 		if (!copy.panel.valid() || (action != Action::Update && copy.panel.count))
 			return abortRun("dock");
 		if (!copy.batch.valid(bank.get()) || (action != Action::Update &&
-		    (copy.batch.count || copy.batch.music.commands || copy.batch.music.action)))
+		    (copy.batch.commands() || copy.batch.music.action)))
 			return abortRun("commands");
 		result = copy;
 		updates = copy.updates;

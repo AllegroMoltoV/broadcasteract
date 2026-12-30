@@ -42,6 +42,8 @@ class Controls final : public QWidget
 	QPushButton *start = new QPushButton(obs_module_text("Start"));
 	QPushButton *stop = new QPushButton(obs_module_text("Stop"));
 	QPushButton *reload = new QPushButton(obs_module_text("Reload"));
+	QSlider *bgm = new QSlider(Qt::Horizontal);
+	QSlider *se = new QSlider(Qt::Horizontal);
 	bool hadSources = false;
 	bool showing = false;
 	std::weak_ptr<DockPort> bound;
@@ -49,6 +51,7 @@ class Controls final : public QWidget
 	bool first = true;
 	Ports available;
 	std::weak_ptr<DockPort> pressedTarget;
+	std::weak_ptr<DockPort> bgmTarget, seTarget;
 	QPushButton *pressedButton = nullptr;
 	struct Row {
 		QLabel *label = nullptr;
@@ -166,7 +169,15 @@ class Controls final : public QWidget
 			rebuild(panel);
 		}
 		auto src = port ? obs_get_source_by_uuid(selector->currentData().toByteArray().constData()) : nullptr;
-		showing = src && !obs_source_removed(src) && obs_source_showing(src);
+		const bool selected = src && !obs_source_removed(src);
+		showing = selected && obs_source_showing(src);
+		auto sync = [selected](QSlider *slider, int value) {
+			const QSignalBlocker block(slider);
+			slider->setEnabled(selected);
+			slider->setValue(value);
+		};
+		sync(bgm, selected ? port->bgmPercent.load() : 100);
+		sync(se, selected ? port->sePercent.load() : 100);
 		if (src)
 			obs_source_release(src);
 		auto state = port ? port->status.load() : 6;
@@ -252,6 +263,37 @@ class Controls final : public QWidget
 		add(start, DockPort::Command::Start, "common-start");
 		add(stop, DockPort::Command::Stop, "common-stop");
 		add(reload, DockPort::Command::Reload, "common-reload");
+		auto volume = [this, layout](QSlider *slider, const char *key, const char *name,
+		                             std::atomic<int> DockPort::*field) {
+			auto label = new QLabel(QString::fromUtf8(obs_module_text(key)));
+			label->setBuddy(slider);
+			slider->setAccessibleName(label->text());
+			slider->setObjectName(name);
+			slider->setRange(0, 100);
+			auto row = new QHBoxLayout;
+			row->addWidget(label);
+			row->addWidget(slider);
+			layout->addLayout(row);
+			connect(slider, &QSlider::sliderPressed, this, [this, slider] {
+				(slider == bgm ? bgmTarget : seTarget) = bound;
+			});
+			connect(slider, &QSlider::valueChanged, this, [this, slider, field](int value) {
+				auto target = bound.lock();
+				if (!target || (slider->isSliderDown() &&
+				    (slider == bgm ? bgmTarget : seTarget).lock() != target))
+					return;
+				auto src = obs_get_source_by_uuid(selector->currentData().toByteArray().constData());
+				if (!src) return;
+				if (!obs_source_removed(src)) {
+					(target.get()->*field).store(value);
+					if (!slider->isSliderDown()) obs_frontend_save();
+				}
+				obs_source_release(src);
+			});
+			connect(slider, &QSlider::sliderReleased, this, [] { obs_frontend_save(); });
+		};
+		volume(bgm, "BgmVolume", "common-bgm", &DockPort::bgmPercent);
+		volume(se, "SeVolume", "common-se", &DockPort::sePercent);
 		layout->addWidget(scroll);
 		connect(selector, &QComboBox::currentIndexChanged, this, [this] { refresh(); });
 		auto timer = new QTimer(this);

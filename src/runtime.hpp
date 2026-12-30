@@ -179,7 +179,7 @@ public:
 		auto &m = batch->music;
 		auto arg = [&](int i){return json_array_get(a,i);};
 		auto op = json_string_value(arg(0));
-		if (!op || batch->count + m.commands >= maxOps) return false;
+		if (!op || batch->commands() >= maxOps) return false;
 		++m.commands;
 		if (!strcmp(op,"stop")) {
 			m.action = Music::Stop;
@@ -244,6 +244,23 @@ public:
 			t.slot = slot+6;
 		}
 		return true;
+	}
+	template<bool Bgm>
+	static JSValue volume(JSContext *c, JSValueConst, int n, JSValueConst *a)
+	{
+		auto s = selfOf(c);
+		if (!s->mask || s->drawing || !s->batch)
+			return wrongPhase(c);
+		double value;
+		if (n != 1 || !JS_IsNumber(a[0]) || JS_ToFloat64(c, &value, a[0]) ||
+		    !(value >= 0 && value <= 1) || s->batch->commands() >= maxOps) {
+			s->bad = true;
+			return JS_ThrowTypeError(c, "Invalid volume command");
+		}
+		auto &change = Bgm ? s->batch->bgm : s->batch->se;
+		++change.commands;
+		change.value = float(value);
+		return JS_UNDEFINED;
 	}
 	static JSValue musicCall(JSContext *c, JSValueConst, int n, JSValueConst *a)
 	{
@@ -419,7 +436,7 @@ public:
 		const bool styled = K == Kind::Image && n == 6;
 		if (styled)
 			--n;
-		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->count + s->batch->music.commands >= maxOps ||
+		if ((K == Kind::Sound ? s->drawing : !s->drawing) || !s->batch || !s->mask || s->batch->commands() >= maxOps ||
 		    n != (K == Kind::Sound			   ? 1
 			  : (K == Kind::Image || K == Kind::Video) ? 5
 								   : 4) ||
@@ -559,6 +576,8 @@ public:
 			JS_SetPropertyStr(ctx, draw, "image", JS_NewCFunction(ctx, emit<Kind::Image>, "image", 5));
 			JS_SetPropertyStr(ctx, draw, "text", JS_NewCFunction(ctx, emit<Kind::Text>, "text", 4));
 			JS_SetPropertyStr(ctx, audio, "play", JS_NewCFunction(ctx, emit<Kind::Sound>, "play", 1));
+			JS_SetPropertyStr(ctx, audio, "bgmVolume", JS_NewCFunction(ctx, volume<true>, "bgmVolume", 1));
+			JS_SetPropertyStr(ctx, audio, "seVolume", JS_NewCFunction(ctx, volume<false>, "seVolume", 1));
 			{
 				auto make =
 				    JS_Eval(ctx, physicsApi, sizeof(physicsApi) - 1, "physics.js", JS_EVAL_TYPE_GLOBAL);

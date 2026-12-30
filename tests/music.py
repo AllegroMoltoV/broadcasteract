@@ -78,6 +78,8 @@ for mode in ('silent','standard','sample'):
     if(n===93)music.play("test.mid",{loop:true,tones:{1:"Lead",2:"Pad"}});
     if(n===122)music.stop();
     """.replace('TONES', '{1:"pipe",2:"twin"}' if mode=='sample' else '{1:"Soft",2:"Bass"}')
+    if mode == 'sample':
+        play += 'if(n===1){audio.bgmVolume(.5);audio.seVolume(.25);}'
     run(mode, play + 'if(n===9 || n===39 || n===100 || n===126)audio.play("fx.wav");')
 
 run("truncated", "", 13, score=pulse[:-1])
@@ -91,6 +93,9 @@ run("badVolume", "music.volume(2)", 15)
 run("badTone", 'music.play("test.mid",{tones:{1:"ghost"}})', 15)
 run("over", "for(let i=0;i<128;i++)music.volume(.5)",15)
 run("boundary", "for(let i=0;i<127;i++)music.volume(.5)",frames=3)
+for count in (125,126):
+    run("gains"+str(count), f"for(let i=0;i<{count};i++)audio.seVolume(1);"
+        "audio.bgmVolume(.5);music.volume(.2)", 0 if count==125 else 15, frames=2)
 run("minimal", 'if(n===1)music.play("test.mid")', tones={},
     score=smf(bytes.fromhex("00 90 45 7f 83 74 80 45 00")))
 run("bundle", """

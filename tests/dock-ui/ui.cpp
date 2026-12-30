@@ -100,10 +100,26 @@ int main(int argc, char **argv)
 	second->publish(page);
 	a.name = "Renamed";
 	WAIT(selector->count() == 2 && selector->currentText() == "Renamed");
+	auto bgm = dock->findChild<QSlider *>("common-bgm");
+	auto se = dock->findChild<QSlider *>("common-se");
+	CHECK(bgm && se && bgm->value() == 100 && se->value() == 100);
+	CHECK(dock->findChildren<QSlider *>().size() == 3); // plus the game's own slider
+	bgm->setValue(0);
+	se->setSliderDown(true);
+	se->setValue(35);
+	CHECK(first->bgmPercent == 0 && first->sePercent == 35);
+	selector->setCurrentIndex(selector->findData("b"));
+	CHECK(bgm->value() == 100 && se->value() == 100);
+	se->setValue(64);
+	se->setSliderDown(false);
+	CHECK(second->sePercent == 100 && first->sePercent == 35);
+	bgm->setValue(80);
+	selector->setCurrentIndex(selector->findData("a"));
+	CHECK(second->bgmPercent == 80 && bgm->value() == 0 && se->value() == 35);
 	CHECK(!first->take().id[0] && !second->take().id[0]);
 	button()->click();
 	button()->click();
-	auto slider = dock->findChild<QSlider *>();
+	auto slider = dock->findChild<QSlider *>("act-level");
 	CHECK(slider && slider->value() == 50);
 	slider->setValue(60);
 	expect(*first, "go", 1);
@@ -168,6 +184,7 @@ int main(int argc, char **argv)
 	second.reset();
 	button()->click();
 	WAIT(selector->count() == 1 && selector->currentIndex() == -1 && !button());
+	CHECK(!bgm->isEnabled() && !se->isEnabled());
 	CHECK(!first->take().id[0]);
 	second = act::connectDock("b");
 	second->publish(page);

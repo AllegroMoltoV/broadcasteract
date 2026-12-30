@@ -1,17 +1,21 @@
-## Reuse images and inspect resource usage
+## Adjust music and sound effects during play
 
-Crop, tint, desaturate and fade images in one draw call. Switch costumes and stages with an optional JavaScript helper. Inspect resource usage as JSON on the same PC when diagnostics are enabled. Existing API version 3 games still work.
+Open Docks → Broadcasteract and select a game source. Use Music volume and Sound effects volume to adjust that source. OBS saves both settings per source. Muting keeps playback moving and leaves microphone input unchanged.
 
-Install the Windows x64 plugin ZIP with OBS closed. The ZIP includes the Layers tutorial and tools. The optional `pack.py` tool embeds GPL-2.0-or-later JavaScript in your game. You can also manage assets directly and package your game without the helper.
+Game developers can use `audio.bgmVolume(value)` and `audio.seVolume(value)` in `update(dt)`. Each multiplier ranges from 0 to 1 and combines with the streamer's setting. MIDI instruments using WAV samples follow Music volume. Existing API version 3 games work unchanged.
 
-[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/how-to/play.md) · [Layers tutorial](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/tutorial/layers.md) · [API and diagnostics](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/reference/layers.md)
+Close OBS before installing the Windows x64 plugin ZIP. Install the plugin and its worker together.
+
+[Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.8.0/docs/how-to/play.md) · [Volume API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.8.0/docs/reference/music.md)
 
 ---
 
-## 画像の再利用と資源使用量の確認に対応しました
+## プレイ中にBGMと効果音を別々に調整できます
 
-画像の切り出し、白黒化、着色、不透明度の調整を1回の描画で組み合わせられます。任意の共通JSで衣装やステージを切り替えられます。診断を有効にすると、同じPCで使用量をJSON形式で取得できます。既存のAPI版3のゲームも引き続き使えます。
+OBSの「ドック」→「Broadcasteract」でゲームソースを選び、「BGM音量」「SE音量」を調整します。OBSがゲームソースごとに両方の値を保存します。消音中も再生が進み、マイク入力の判定に影響しません。
 
-OBSを終了してWindows x64版の本体ZIPを導入してください。本体ZIPに実習と制作ツールを同梱しました。任意の`pack.py`を使うとゲームにGPL-2.0-or-laterの共通JSが入ります。素材を直接管理し、共通JSを含めずに梱包する方法も選べます。
+ゲーム制作者は`update(dt)`で`audio.bgmVolume(value)`と`audio.seVolume(value)`を使えます。0〜1の倍率を配信者の設定に掛け合わせます。WAV楽器の音量もBGM音量で調整できます。既存のAPI版3のゲームをそのまま使えます。
 
-[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/how-to/play.md) · [衣装とステージの実習](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/tutorial/layers.md) · [APIと診断](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.7.0/docs/reference/layers.md)
+OBSを終了してWindows x64版の本体ZIPを導入してください。本体とワーカーを一緒に更新してください。
+
+[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.8.0/docs/how-to/play.md) · [音量API](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.8.0/docs/reference/music.md)

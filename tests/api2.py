@@ -196,6 +196,18 @@ for name, draw in {
 run("renderOnce", "check(i===(a||0))", frames=3, render="a=(a||0)+1")
 run("skipFinalRender", "game.end()", render="throw Error('unexpected render')")
 run("playSound", "audio.play('bell.wav')")
+run("volume", """
+audio.seVolume(0);audio.bgmVolume(0);
+const mic=input("mic").levels();
+check(mic.available && mic.rms===.25 && mic.peak===.5);
+dock.show(Array(16).fill({type:"text",label:"-"}));
+audio.bgmVolume(1);audio.seVolume(.25);
+""", bindings={"mic":{"type":"audio"}})
+run("volumeRender", "", render="audio.seVolume(.5)", fail=15)
+run("volumeStart", "", start="audio.bgmVolume(1)", fail=14)
+for kind in ("seVolume", "bgmVolume"):
+    for value in ("", "NaN", "Infinity", "-.1", "1.01", "true", "'.1'", "0,1"):
+        run(kind, f"audio.{kind}({value})", fail=15)
 run("soundInRender", "", render="audio.play('bell.wav')", fail=15)
 
 for index, style in enumerate(['{source:[0,0,1,1],opacity:0,grayscale:true,tint:"#aAbB90"}',
