@@ -70,18 +70,16 @@ bool obs_module_load(void)
 		obs_properties_add_path(p, "package", TR("Package"), OBS_PATH_FILE, "Broadcasteract (*.bactgame)", nullptr);
 		std::string id, audioId;
 		bool manual = false;
-		const char *state = "Stopped";
+		std::string state = TR("Stopped");
 		if (data) {
 			auto g = static_cast<Game *>(data);
 			std::lock_guard guard(g->infoLock);
 			id = g->inputId;
 			audioId = g->audioId;
 			manual = g->manual;
-			const char *labels[] = {"Stopped", "Ready",   "Playing", "RuntimeError",
-						"Missing", "Loading", "Choose", "WrongExtension"};
-			state = g->unsupported ? "Unsupported" : g->loadError ? "LoadError" : labels[g->status.load()];
+			state = g->unsupported ? TR("Unsupported") : g->dock->statusText(g->status.load(), obs_module_text);
 		}
-		obs_properties_add_text(p, "status", TR(state), OBS_TEXT_INFO);
+		obs_properties_add_text(p, "status", state.c_str(), OBS_TEXT_INFO);
 		auto label = std::string(TR("Input")) + " " + id;
 		auto list = obs_properties_add_list(p, "input", label.c_str(), OBS_COMBO_TYPE_LIST,
 						    OBS_COMBO_FORMAT_STRING);

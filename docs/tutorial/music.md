@@ -2,7 +2,7 @@
 
 [フェードの実習](#フェードを試す)でも同じ単音素材を使います。
 
-Windows x64用の[Broadcasteract v0.9.0](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0)を使います。API版3のまま演奏を追加できます。外部音源やマイク、MIDI機器は不要です。
+Windows x64用の[Broadcasteract v0.9.1](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.1)を使います。API版3のまま演奏を追加できます。外部音源やマイク、MIDI機器は不要です。
 
 完成例をすぐ試すには、本体ZIPを展開し、`broadcasteract/docs/tutorial/MidiLab.bactgame`を[専用OBSで開きます](#専用obsで確認する)。約8秒で終了します。完成例は本体ZIPに収録し、ソースからも次の手順で作れます。
 

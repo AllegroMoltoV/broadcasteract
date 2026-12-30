@@ -8,6 +8,7 @@
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QPointer>
 #include <QPushButton>
 #include <QSlider>
@@ -83,6 +84,14 @@ int main(int argc, char **argv)
 	WAIT(dock->isVisible() && selector->count() == 1);
 	auto start = dock->findChild<QPushButton *>("common-start");
 	CHECK(start && start->isEnabled());
+	auto status = dock->findChild<QLabel *>("common-status");
+	CHECK(status && status->text() == "Ready");
+	first->audioUnassigned = true;
+	first->status = 4;
+	WAIT(status->text() == "MissingBoth");
+	first->status = 1;
+	WAIT(status->text() == "Ready\nMissingAudio");
+	CHECK(start->isEnabled());
 	selector->setFocus();
 	QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
 	QApplication::sendEvent(selector, &tab);
@@ -96,6 +105,7 @@ int main(int argc, char **argv)
 	first->publish(page);
 	WAIT(dock->isVisible() && button() && button()->isVisible());
 	CHECK(selector->currentData().toString() == "a");
+	CHECK(status->text() == "Playing\nMissingAudio");
 	auto second = act::connectDock("b");
 	second->publish(page);
 	a.name = "Renamed";
@@ -110,6 +120,7 @@ int main(int argc, char **argv)
 	CHECK(first->bgmPercent == 0 && first->sePercent == 35);
 	selector->setCurrentIndex(selector->findData("b"));
 	CHECK(bgm->value() == 100 && se->value() == 100);
+	WAIT(status->text() == "Choose");
 	se->setValue(64);
 	se->setSliderDown(false);
 	CHECK(second->sePercent == 100 && first->sePercent == 35);

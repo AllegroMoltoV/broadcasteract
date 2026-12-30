@@ -39,10 +39,10 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		obs_source_release(two);
 		return;
 	}
-	auto assign = [&](obs_source_t *audio) {
+	auto assign = [&](obs_source_t *audio, bool video = true) {
 		auto settings = obs_data_create();
 		obs_data_set_string(settings, "package", file.c_str());
-		obs_data_set_string(settings, "input", obs_source_get_uuid(input));
+		obs_data_set_string(settings, "input", video ? obs_source_get_uuid(input) : "");
 		obs_data_set_string(settings, "audioInput", audio ? obs_source_get_uuid(audio) : "");
 		obs_source_update(source, settings);
 		obs_data_release(settings);
@@ -151,7 +151,25 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 		return result;
 	};
 	auto baseline = output("baseline");
+	auto message = [&](const char *key) {
+		auto p = obs_source_properties(source);
+		auto text = obs_property_description(obs_properties_get(p, "status"));
+		bool found = text && strstr(text, obs_module_text(key));
+		obs_properties_destroy(p);
+		return found;
+	};
+	assign(nullptr, false);
+	check(wait(4) && message("MissingBoth"), "both inputs missing");
+	assign(one, false);
+	check(wait(4) && message("Missing"), "only video missing");
+	assign(nullptr);
+	check(wait(1) && message("Ready") && message("MissingAudio"), "only audio missing");
+	click("start");
+	check(wait(2) && message("MissingAudio"), "play without audio assignment");
+	click("stop");
+	check(wait(0) && message("MissingAudio"), "stop without audio assignment");
 	assign(one);
+	check(wait(1) && !message("MissingAudio"), "assigned without samples");
 	auto props = obs_source_properties(source);
 	auto list = obs_properties_get(props, "audioInput");
 	bool offered = false, cycle = false;
@@ -235,6 +253,8 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 	signal(one, 0.5f, false);
 	blog(LOG_INFO, "ACT signal observed within %llu us including polling", (os_gettime_ns() - first) / 1000);
 	signal(one, 0.5f, true);
+	uint64_t session = 0;
+	graphics([&] { session = game->session; });
 	assign(two);
 	signal(two, 0.25f, false);
 	obs_source_release(two);
@@ -246,9 +266,13 @@ void testApi3(Game *game, obs_source_t *source, obs_source_t *input, const std::
 			  !strcmp(game->overlay.labels[4].text, "false,0,0"),
 		      "audio removed");
 	});
+	check(!message("MissingAudio"), "removed source retains assignment");
 	assign(nullptr);
+	check(message("MissingAudio"), "live audio removal");
 	graphics([&] { expect("unassigned", false, 0); });
 	assign(one);
+	check(!message("MissingAudio"), "live audio reassignment");
+	graphics([&] { check(game->session == session && game->status == 2, "same game during audio changes"); });
 	graphics([&] { expect("no-samples", false, 0); });
 	signal(one, 0.5f, false);
 	click("reload");

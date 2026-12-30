@@ -25,6 +25,21 @@ class DockPort
 	std::atomic<unsigned> status{6};
 	std::atomic<int> bgmPercent{100}, sePercent{100};
 	std::atomic<bool> loadFailed{false};
+	std::atomic<bool> audioUnassigned{false};
+	template <typename Translate> std::string statusText(unsigned state, Translate tr) const
+	{
+		const char *keys[] = {"Stopped", "Ready", "Playing", "RuntimeError",
+				      "Missing", "Loading", "Choose", "WrongExtension"};
+		if (loadFailed || state >= 8)
+			return tr("LoadError");
+		const bool missing = audioUnassigned;
+		if (missing && state == 4)
+			return tr("MissingBoth");
+		std::string text = tr(keys[state]);
+		if (missing && state <= 2)
+			text += std::string("\n") + tr("MissingAudio");
+		return text;
+	}
 	std::atomic<bool> savingFailed{false};
 	void warn(std::string text)
 	{

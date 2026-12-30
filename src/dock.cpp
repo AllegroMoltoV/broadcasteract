@@ -181,17 +181,12 @@ class Controls final : public QWidget
 		if (src)
 			obs_source_release(src);
 		auto state = port ? port->status.load() : 6;
-		const char *keys[] = {"Stopped", "Ready",   "Playing", "RuntimeError",
-				      "Missing", "Loading", "Choose",  "WrongExtension"};
 		bool busy = port && port->command != DockPort::Command::None;
 		start->setEnabled(showing && !busy && state != 2 && state != 5 && state != 6);
 		stop->setEnabled(port && (state == 2 || state == 5 || busy));
 		reload->setEnabled(port && !busy && state != 5 && state != 6);
-		QString label = obs_module_text(!port		   ? "DockEmpty"
-						: busy		   ? "DockWait"
-						: port->loadFailed ? "LoadError"
-						: state < 8	   ? keys[state]
-								   : "LoadError");
+		QString label = !port || busy ? QString::fromUtf8(obs_module_text(port ? "DockWait" : "DockEmpty"))
+					      : QString::fromStdString(port->statusText(state, obs_module_text));
 		if (port && !showing)
 			label += "\n" + QString::fromUtf8(obs_module_text("DockHidden"));
 		if (port && port->waiting())
@@ -235,6 +230,7 @@ class Controls final : public QWidget
 		selector->setAccessibleName(QString::fromUtf8(obs_module_text("DockSource")));
 		selector->setPlaceholderText(selector->accessibleName());
 		selector->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+		placeholder->setObjectName("common-status");
 		placeholder->setText(QString::fromUtf8(obs_module_text("DockEmpty")));
 		scroll->setWidgetResizable(true);
 		layout->addWidget(selector);

@@ -285,7 +285,7 @@ struct Game {
 	std::string inputId, audioId;
 	bool manual = false;
 	bool unsupported = false;
-	bool loadError = false, queuedRun = false;
+	bool queuedRun = false;
 	void publish(unsigned value, bool error = false)
 	{
 		if (value != 2)
@@ -297,8 +297,8 @@ struct Game {
 				audioId.clear();
 			}
 			unsupported = error && client && client->unsupported;
-			loadError = error;
 			dock->loadFailed = error;
+			dock->audioUnassigned = !audioId.empty() && audioUuid.empty();
 			status = value;
 			sound.resources.state(value,session);
 		}
@@ -746,6 +746,14 @@ struct Game {
 		auto selected = std::string(obs_data_get_string(settings, "input"));
 		auto soundId = std::string(obs_data_get_string(settings, "audioInput"));
 		if (!file.empty() || !path.empty()) {
+			// Changing only the audio selection must not cancel a pending start.
+			if (!run && !queued && file == path && selected == uuid && soundId != audioUuid &&
+			    (stage == Stage::Loading || stage == Stage::Starting)) {
+				audioUuid = soundId;
+				if (meter)
+					meter->attach(owner, audioUuid);
+				return;
+			}
 			if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
 				queuedRun = run;
 				queued.reset(obs_data_create());
@@ -759,6 +767,8 @@ struct Game {
 				if (meter && soundId != audioUuid) {
 					audioUuid = soundId;
 					meter->attach(owner, audioUuid);
+					if (dock->audioUnassigned.exchange(audioUuid.empty()) != audioUuid.empty())
+						obs_source_update_properties(owner);
 					return;
 				}
 				stopping = true;

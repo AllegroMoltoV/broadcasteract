@@ -4,7 +4,7 @@
 
 ## MidiLabを自動確認する
 
-v0.9.0の本体ZIPに実習用のツールと完成例が入っている。ソースZIPは不要。
+v0.9.1の本体ZIPに実習用のツールと完成例が入っている。ソースZIPは不要。
 
 1. [演奏実習の手順1〜2](../tutorial/music.md#専用obsで確認する)で専用OBSを準備し、起動前のフォルダーを原本として残す。手動で使った環境とは別に用意する。
 2. 原本を新しいフォルダーに丸ごと複製する。以下の例では複製先を `D:\Probe\MidiLab` とする。`bin`、`plugins`、`portable_mode.txt` が直下にあり、`config` と `act-test` がない状態で使う。再試行にも新しい複製先を使う。
@@ -24,11 +24,11 @@ $plugin = "$obs\plugins\broadcasteract"
 
 ## 自作ゲームを入力付きで試す
 
-API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.9.0 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
+API版3のゲームを2回起動し、初回と再開後のゲーム更新と画面を比較する。Windows x64 版 OBS Studio 33.0.3 と Broadcasteract v0.9.1 を使う。ゲーム固有の得点や当たり判定の確認には保存画像を使う。
 
 ## 準備
 
-1. [v0.9.0 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.0) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.9.0.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
+1. [v0.9.1 の本体 ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/tag/v0.9.1) を取得する。[同じ版のソースZIP](https://github.com/AllegroMoltoV/broadcasteract/archive/refs/tags/v0.9.1.zip)を取得する。展開後、`tests` フォルダーのある階層で PowerShell を開く。Python 3.13 の仮想環境に Pillow 13.0.0 を導入する。
 2. [OBS の Windows x64 用 ZIP](https://github.com/obsproject/obs-studio/releases/tag/33.0.3) をモジュールも含めてすべて新しいフォルダーに展開し、直下に空の `portable_mode.txt` を置く。通常版の本体 ZIP をその中の `plugins` に展開し、`plugins/broadcasteract/broadcasteract.dll` を確認する。起動前の状態を原本として保存する。
 3. 試行ごとに原本を複製する。以下の例で使う複製先は `D:\Probe\silent` と `D:\Probe\sound`。既存の `config` や試験結果があるフォルダーを指定すると、起動前に処理を中止する。
 4. [ゲームパッケージ](../reference/game.md) を用意する。映像入力がある場合、透明な背景に不透明な部分を描いた PNG を用意する。ほかのゲームを停止し、試験を順番に実行する。
