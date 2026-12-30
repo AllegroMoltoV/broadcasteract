@@ -27,13 +27,17 @@ struct Soundboard {
 	};
 	Voice voices[maxVoices];
 	Player player;
+	// Session gains survive song switches. OBS source gains live separately on the dock port.
+	std::atomic<float> gameSe{1};
 	std::atomic<uint64_t> epoch{1}, published{0};
 	uint64_t nextTime = 0, mixEpoch = 0;
 	static constexpr uint64_t mixing = UINT64_MAX;
 	void stop()
 	{
 		epoch.fetch_add(1);
+		gameSe = 1.f;
 		std::lock_guard<std::mutex> guard(player.lock);
+		player.gameGain = 1.f;
 		player.reset();
 		for (auto &v : voices) {
 			auto id = v.ticket.load();
@@ -43,7 +47,8 @@ struct Soundboard {
 	}
 	bool play(const Batch &batch, const LocalBank &bank)
 	{
-		if (!player.apply(batch.music,bank)) return false;
+		if (!player.apply(batch.music,bank,batch.bgm)) return false;
+		if (batch.se.commands) gameSe = batch.se.value;
 		unsigned available = 0, requested = 0;
 		for (unsigned i = 0; i < batch.count; ++i)
 			requested += batch.ops[i].kind == Kind::Sound;
@@ -86,10 +91,12 @@ struct Soundboard {
 		published.store(last);
 		return true;
 	}
-	bool mix(uint64_t *ts, audio_output_data *out, size_t channels, size_t rate)
+	bool mix(uint64_t *ts, audio_output_data *out, size_t channels, size_t rate,
+	         float dockBgm=1, float dockSe=1)
 	{
 		auto generation=resources.running.load();
 		auto last = published.load(), current = epoch.load();
+		const float se = gameSe.load() * dockSe;
 		if (current != mixEpoch) {
 			nextTime = 0;
 			mixEpoch = current;
@@ -113,8 +120,8 @@ struct Soundboard {
 				if (frame >= v.frames)
 					break;
 				auto ptr = v.samples.get() + frame * v.channels;
-				stereo[0][j] += ptr[0] / 32768.f;
-				stereo[1][j] += ptr[v.channels - 1] / 32768.f;
+				stereo[0][j] += ptr[0] / 32768.f * se;
+				stereo[1][j] += ptr[v.channels - 1] / 32768.f * se;
 				v.position += v.rate;
 				any = true;
 			}
@@ -124,7 +131,7 @@ struct Soundboard {
 				v.ticket.compare_exchange_strong(id, 0);
 		}
 		unsigned high=0;
-		any |= player.mix(stereo[0],stereo[1],AUDIO_OUTPUT_FRAMES,unsigned(rate),effects,generation?&high:nullptr);
+		any |= player.mix(stereo[0],stereo[1],AUDIO_OUTPUT_FRAMES,unsigned(rate),effects,generation?&high:nullptr,dockBgm);
 		if(generation) resources.audio(generation,effects,high);
 		if (!any || current != epoch.load()) {
 			nextTime = 0;

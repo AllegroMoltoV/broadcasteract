@@ -23,6 +23,7 @@ class DockPort
 	enum class Command { None, Start, Stop, Reload };
 	std::atomic<Command> command{Command::None};
 	std::atomic<unsigned> status{6};
+	std::atomic<int> bgmPercent{100}, sePercent{100};
 	std::atomic<bool> loadFailed{false};
 	std::atomic<bool> savingFailed{false};
 	void warn(std::string text)

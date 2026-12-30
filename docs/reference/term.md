@@ -14,6 +14,8 @@ README、操作手順、[設計資料](../README.md)で使う日本語と英語�
 | アセットバンドル | Asset bundle | 同じ期間に使う素材とデータの集合。パッケージ内の ID で指定する |
 | ゲーム ID | Game ID | 本編のマニフェストで指定する `gameId`。追加パッケージの対象と記録の保存先を識別する |
 | 操作パネル | Control panel | OBS のドックに表示する配信者用の操作画面。ゲームが[表示する部品](dock.md)を指定する |
+| BGM音量 | Music volume | v0.8.0以降の操作パネルで、選択中のゲームソースのMIDI演奏に掛ける倍率。WAV楽器も含む |
+| SE音量 | Sound effects volume | v0.8.0以降の操作パネルで、選択中のゲームソースの効果音に掛ける倍率。風や滑走音なども含む |
 | 保存領域 | Storage area | 本編の正規化した絶対パスとゲーム ID の組ごとに本体が管理する[設定と記録の保存先](storage.md) |
 | 本体の版 | Plugin version | Broadcasteract のリリースを識別する版。ゲームの版と API版から独立している |
 | API版 | API version | ゲームが要求する本体の API の版。マニフェストの `apiVersion` |

@@ -11,6 +11,7 @@ struct Player {
 	Tone synth;
 	Tone::Wave instruments[16]{};
 	Music state{};
+	float gameGain = 1;
 	unsigned program[16]{};
 	bool pedal[16]{};
 	uint64_t clock = 0;
@@ -33,10 +34,12 @@ struct Player {
 		for (auto &p : program) p = 0;
 		for (auto &p : pedal) p = false;
 	}
-	bool apply(const Music &m, const LocalBank &bank)
+	bool apply(const Music &m, const LocalBank &bank, VolumeChange gain = {})
 	{
-		if (!m.action && !m.commands) return true;
+		if (!m.action && !m.commands && !gain.commands) return true;
 		std::lock_guard<std::mutex> guard(lock);
+		// Publish a new song and its initial gain together, even when starting muted.
+		if (gain.commands) gameGain = gain.value;
 		if (m.action) reset();
 		if (m.action == Music::Play) {
 			const auto &a = bank.items[m.song];
@@ -110,7 +113,8 @@ struct Player {
 		synth.start(e.a,e.b,rate,color,effects,int(ch));
 	}
 
-	bool mix(float *left, float *right, unsigned frames, unsigned rate, unsigned effects, unsigned *high=nullptr)
+	bool mix(float *left, float *right, unsigned frames, unsigned rate, unsigned effects, unsigned *high=nullptr,
+	         float gain=1)
 	{
 		std::unique_lock<std::mutex> guard(lock, std::try_to_lock);
 		if(high && !guard) *high=UINT_MAX;
@@ -133,7 +137,7 @@ struct Player {
 					if(high && synth.count>*high) *high=synth.count;
 				}
 			}
-			float v = synth.next() * state.volume;
+			float v = synth.next() * state.volume * gameGain * gain;
 			left[i] = std::clamp(left[i]+v,-1.f,1.f);
 			right[i] = std::clamp(right[i]+v,-1.f,1.f);
 			clock += 1000;

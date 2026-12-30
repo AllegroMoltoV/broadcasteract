@@ -52,7 +52,7 @@ Windowsの同じユーザー・同じログオンセッションに限定しま�
 |`sampleMs`、`ageMs`|直近の正常更新の計測時刻と経過時間。時刻の基準はOS起動、単位はミリ秒|
 |`current`、`peak`|更新時点の値と項目別の最大値。各ピークの発生時点が異なるため合算しない|
 |`assets`、`decodedBytes`、`memoryBytes`|使用中の素材件数、復号量、保持コピー込みの上限判定用バイト数。プロセス全体のメモリやGPU使用量を含まない|
-|`draw`、`effects`、`music`、`commands`|描画、効果音、演奏操作の命令数と合計|
+|`draw`、`effects`、`music`、`commands`|描画、効果音、演奏操作の命令数と合計。v0.8.0以降では`effects`に`audio.seVolume`、`music`に`audio.bgmVolume`の呼び出しを含む|
 |`audioSampleMs`、`audioAgeMs`|更新と独立した音声ブロックの時刻と経過時間|
 |`voices`、`voicePeak`|直近の音声ブロックで使用した枠の最大値と内訳、世代内の合計ピーク。音量を表さない。演奏処理のロック競合中に内訳を取得できない場合がある|
 |`limits`|素材64件、保持コピー込み32 MiB、合計128命令、同時8音|

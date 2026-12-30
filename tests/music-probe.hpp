@@ -1,6 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-void musicProbe(obs_source_t *source)
+void volumeMix()
 {
+	// Reuse the same PCM as a MIDI instrument and an effect.
+	constexpr unsigned bytes = AUDIO_OUTPUT_FRAMES * 12;
+	MidiEvent notes[] = {{0,144,69,127,0},{1000,0,0,0,0}};
+	LocalBank bank{};
+	bank.data.reset(new uint8_t[bytes + sizeof notes]);
+	memset(bank.data.get(), 16, bytes);
+	memcpy(bank.data.get()+bytes, notes, sizeof notes);
+	bank.items[0] = {Kind::Sound,0,bytes,48000,1};
+	bank.items[1] = {Kind::Midi,bytes,sizeof notes,1,1};
+	Batch b{};
+	b.music = {1,Music::Play,1,0,1,0,1};
+	b.music.tones[0] = {6,69,0,0};
+	Soundboard reference, mixed;
+	check(reference.play(b,bank),"reference WAV instrument");
+	b.music.volume = .5f;
+	b.bgm = {1,.5f};
+	b.se = {1,.25f};
+	b.count = 1;
+	b.ops[0].kind = Kind::Sound;
+	check(mixed.play(b,bank),"start game gains");
+	float a[AUDIO_OUTPUT_FRAMES], c[AUDIO_OUTPUT_FRAMES];
+	audio_output_data out{};
+	uint64_t ts = 0;
+	auto compare = [&](float bgm, float se) {
+		out.data[0] = a;
+		check(reference.mix(&ts,&out,1,48000) && a[256]!=0,"reference PCM");
+		out.data[0] = c;
+		check(mixed.mix(&ts,&out,1,48000,bgm,se),"mixed PCM");
+		bool match = true;
+		for (unsigned i=0;i<AUDIO_OUTPUT_FRAMES;++i)
+			match &= c[i] == a[i]*.25f*bgm + 4112.f/32768*.25f*se;
+		check(match,"WAV music and SE gain product");
+	};
+	compare(1,1);
+	compare(0,.5f);
+	compare(.5f,0);
+	compare(0,0);
+	compare(1,1);
+	b.bgm = b.se = {};
+	b.count = 0;
+	check(mixed.play(b,bank) && mixed.player.gameGain==.5f && mixed.gameSe==.25f,"retain across play");
+	mixed.stop();
+	check(mixed.player.gameGain==1 && mixed.gameSe==1,"reset session gains");
+}
+
+void musicProbe(obs_source_t *source, obs_scene_t *scene)
+{
+	volumeMix();
 	auto wait = [](int status) {
 		for (int i=0; i<60; ++i) {
 			Sleep(50);
@@ -35,6 +83,10 @@ void musicProbe(obs_source_t *source)
 		measure(mode);
 		graphics([&] {
 			check(game->client && game->completed >= 120,"music updates");
+			const bool sample = !strcmp(mode,"sample");
+			std::lock_guard guard(game->sound.player.lock);
+			check(game->sound.player.gameGain==(sample?.5f:1.f) && game->sound.gameSe==(sample?.25f:1.f),
+			      "worker gain after track switch");
 			if (game->client)
 				blog(LOG_INFO,"ACT MIDI %s updates=%llu worker_peak=%llu max_js_ms=%.4f bank=%u cost=%u",
 				     mode,(unsigned long long)game->completed,(unsigned long long)game->client->peakBytes(),
@@ -57,4 +109,56 @@ void musicProbe(obs_source_t *source)
 		std::ofstream out(dir / (std::string(mode)+".f32"),std::ios::binary);
 		out.write(reinterpret_cast<const char *>(recording.data.data()),recording.used*sizeof(float));
 	}
+	auto settings = obs_source_get_settings(source);
+	auto other = obs_source_create("broadcasteract","Second registration",settings,nullptr);
+	obs_data_release(settings);
+	auto item = obs_scene_add(scene,other);
+	auto second = static_cast<Game *>(obs_obj_get_data(other));
+	for (int i=0;i<60 && second->status!=1;++i) Sleep(50);
+	game->request("start");
+	second->request("start");
+	check(wait(2),"first registration running");
+	for (int i=0;i<60 && second->status!=2;++i) Sleep(50);
+	check(second->status==2,"second registration running");
+	uint64_t firstFrame=0, secondFrame=0;
+	graphics([&]{ firstFrame=game->completed; secondFrame=second->completed; });
+	auto adjust = [&](obs_source_t *s,int bgm,int se,int beforeBgm,int beforeSe) {
+		std::function<void()> action = [&] {
+			auto main = static_cast<QWidget *>(obs_frontend_get_main_window());
+			auto panel = main->findChild<QDockWidget *>("broadcasteract-controls");
+			auto list = panel ? panel->findChild<QComboBox *>() : nullptr;
+			auto music = panel ? panel->findChild<QSlider *>("common-bgm") : nullptr;
+			auto fx = panel ? panel->findChild<QSlider *>("common-se") : nullptr;
+			if (!list || !music || !fx) return check(false,"dock widgets");
+			list->setCurrentIndex(list->findData(QString::fromUtf8(obs_source_get_uuid(s))));
+			check(list->currentIndex()>=0 && music->value()==beforeBgm && fx->value()==beforeSe,"selected levels");
+			music->setValue(bgm);
+			fx->setValue(se);
+		};
+		obs_queue_task(OBS_TASK_UI,[](void *p){ (*static_cast<std::function<void()> *>(p))(); },&action,true);
+	};
+	Sleep(300);
+	adjust(source,0,25,100,100);
+	adjust(other,60,0,100,100);
+	adjust(source,0,25,0,25);
+	Sleep(300);
+	graphics([&] {
+		check(game->completed>firstFrame && second->completed>secondFrame && game->status==2 && second->status==2,
+		      "both registrations continue");
+	});
+	for (auto s : {source,other}) {
+		auto saved = obs_save_source(s);
+		auto values = obs_data_get_obj(saved,"settings");
+		auto copy = obs_source_create("broadcasteract","Restored registration",values,nullptr);
+		auto port = static_cast<Game *>(obs_obj_get_data(copy))->dock;
+		check(port->bgmPercent==(s==source?0:60) && port->sePercent==(s==source?25:0),"restore registration");
+		obs_source_release(copy);
+		obs_data_release(values);
+		obs_data_release(saved);
+	}
+	game->request("stop");
+	second->request("stop");
+	check(wait(0),"stop first registration");
+	obs_sceneitem_remove(item);
+	obs_source_release(other);
 }
