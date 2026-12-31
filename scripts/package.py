@@ -25,6 +25,8 @@ def package(build, output):
         files[name] = root/name
     for path in (root/'docs').rglob('*.md'):
         files[path.relative_to(root).as_posix()] = path
+    for path in (root/'docs/how-to/play').glob('*.png'):
+        files[path.relative_to(root).as_posix()] = path
     tutorial = 'docs/tutorial/music.py'
     files[tutorial] = root/tutorial
     music = runpy.run_path(str(files[tutorial]))
