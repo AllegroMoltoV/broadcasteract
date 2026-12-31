@@ -14,7 +14,7 @@ OBS Studio用の無料プラグイン「Broadcasteract」正式版1.0.0の提供
 
 ### Echo Updraft
 
-![Echo Updraft](assets/echo-updraft.jpg)
+![Echo Updraft](https://raw.githubusercontent.com/AllegroMoltoV/broadcasteract/main/assets/echo-updraft.jpg)
 
 Lean left or right to aim and use your voice to jump. Guide a little robot to the summit at 3,776 meters in this climbing game built with Broadcasteract.
 
