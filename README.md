@@ -10,7 +10,22 @@ OBS Studio用の無料プラグイン「Broadcasteract」正式版1.0.0の提供
 
 [遊ぶ](docs/how-to/play.md) · [作る](docs/tutorial/first-game.md) · [配布する](docs/how-to/distribute.md) · [1.xの互換方針](docs/reference/game.md#1xの互換方針)
 
-![An avatar dodges the target in Dodge It! / Dodge It! でアバターが照準を避ける様子](assets/broadcasteract-01.gif)
+## Made with Broadcasteract
+
+### Echo Updraft
+
+![Echo Updraft](assets/echo-updraft.jpg)
+
+Lean left or right to aim and use your voice to jump. Guide a little robot to the summit at 3,776 meters in this climbing game built with Broadcasteract.
+
+[Watch the Echo Updraft trailer on YouTube](https://youtu.be/aEXZqZYkH44) · [Download for free on BOOTH](https://allegromoltov.booth.pm/items/9577488)
+
+あなたが傾くとロボットも傾く！<br>
+声を出すとジャンプ！
+
+『Echo Updraft』は、Broadcasteractで制作した登山アクションゲームです。体を左右に傾けてジャンプの方向を決め、声の大きさで跳ぶ高さを調整します。小さなロボットを標高3,776mの頂上まで導きましょう。
+
+[YouTubeで『Echo Updraft』のPVを見る](https://youtu.be/aEXZqZYkH44) · [BOOTHで無料ダウンロード](https://allegromoltov.booth.pm/items/9577488)
 
 [English](#english) · [日本語](#日本語)
 
@@ -90,15 +105,24 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 ### Play with your avatar
 
-Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+Download [Broadcasteract for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip) and choose a game to play.
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip)
+#### Echo Updraft
+
+[Download Echo Updraft on BOOTH](https://allegromoltov.booth.pm/items/9577488)
+
+Extract the ZIP and follow the [illustrated setup guide in Japanese](docs/how-to/play.md) to load `Echo-Updraft.bactgame` in OBS. The download includes a game manual and terms of use in Japanese.
+
+#### Official sample games
+
 - [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Dodge-It.bactgame)
 - [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Balance-It.bactgame)
 - [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Spin-It.bactgame)
 
+[Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
+
 <details>
-<summary>Verify the downloaded files (optional)</summary>
+<summary>Verify the plugin and official samples from GitHub (optional)</summary>
 
 Use GitHub CLI to verify each downloaded file against tag `v1.0.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
@@ -143,6 +167,8 @@ The [costume and stage tutorial](docs/tutorial/layers.md) covers sprite regions,
 | Broadcasteract — Make your broadcast interactive. | Calls JavaScript repeatedly during play to update game state in response to live input. |
 
 ### License
+
+Echo Updraft is distributed separately under its own terms of use. See the terms included in the [BOOTH download](https://allegromoltov.booth.pm/items/9577488). The license for the plugin and samples does not cover the Echo Updraft artwork above.
 
 The plugin, original icon, and the code, artwork and sound effects for all three sample games are available under [GPL-2.0-or-later](LICENSE). Commercial use is allowed. AllegroMoltoV created the images and synthesized sounds for Balance It! and Spin It! with the included tools. The artwork uses Arial Bold for Balance It! and DejaVu Sans Bold and Bold Oblique for Spin It! We do not distribute the font files. See the [third-party notices and licenses](THIRD_PARTY_NOTICES.txt). OBS Studio, VRM Actor, and avatars are not included.
 
@@ -240,15 +266,24 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 ### 自分のアバターで遊ぶ
 
-本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+[Windows x64版のBroadcasteract](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip)と、遊びたいゲームをダウンロードしてください。
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip)
+#### Echo Updraft
+
+[BOOTHで『Echo Updraft』をダウンロード](https://allegromoltov.booth.pm/items/9577488)
+
+ZIPを展開し、[画像付きの導入手順](docs/how-to/play.md)に沿ってOBSで`Echo-Updraft.bactgame`を読み込んでください。遊び方と利用規約を同梱しています。
+
+#### 公式サンプルゲーム
+
 - [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Dodge-It.bactgame)
 - [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Balance-It.bactgame)
 - [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Spin-It.bactgame)
 
+[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
+
 <details>
-<summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
+<summary>GitHubから取得した本体と公式サンプルの来歴を確認する（任意）</summary>
 
 GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v1.0.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
@@ -293,6 +328,8 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 | Broadcasteract — Make your broadcast interactive. | ゲームの実行中に JavaScript を繰り返し呼び出し、その時点の入力に応じてゲームの状態を更新します。 |
 
 ### ライセンス
+
+『Echo Updraft』には独自の利用規約が適用されます。[BOOTH](https://allegromoltov.booth.pm/items/9577488)で配布するゲームに同梱の利用規約をご覧ください。冒頭の『Echo Updraft』の紹介画像は本体と公式サンプルのライセンスの対象外です。
 
 本体、独自に制作したアイコン、公式サンプル3作のコード・画像・効果音を[GPL-2.0-or-later](LICENSE)で提供します。商用利用も可能です。Balance It! と Spin It! の画像と合成音はAllegroMoltoVがリポジトリ内のツールで制作しました。画像内の文字にはBalance It! でArial Bold、Spin It! でDejaVu Sans BoldとBold Obliqueを使っています。フォント本体を含みません。[同梱ライブラリの著作権表示とライセンス](THIRD_PARTY_NOTICES.txt)を参照してください。OBS Studio、VRM Actor、アバターは同梱しません。
 
