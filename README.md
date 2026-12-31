@@ -2,27 +2,25 @@
 
 [![a11v lab](https://a11v.dev/badge.svg)](https://a11v.dev/broadcasteract)
 
-Make your broadcast interactive.
+Broadcasteract 1.0.0 is the first stable release of this free OBS Studio plugin. Play with your voice and avatar, then stream or record the game directly in OBS. Create games in JavaScript and share each game as a single `.bactgame` file.
+
+[Play](#play-with-your-avatar) · [Create](docs/tutorial/first-game.md) · [Distribute](docs/how-to/distribute.md) · [1.x compatibility](docs/reference/game.md#1xの互換方針)
+
+OBS Studio用の無料プラグイン「Broadcasteract」正式版1.0.0の提供を開始しました。声やアバターの動きでゲームを遊び、そのままOBSで配信・録画できます。制作者はJavaScriptでゲームを作り、`.bactgame`ファイル1つにまとめて配布できます。
+
+[遊ぶ](docs/how-to/play.md) · [作る](docs/tutorial/first-game.md) · [配布する](docs/how-to/distribute.md) · [1.xの互換方針](docs/reference/game.md#1xの互換方針)
 
 ![An avatar dodges the target in Dodge It! / Dodge It! でアバターが照準を避ける様子](assets/broadcasteract-01.gif)
 
 [English](#english) · [日本語](#日本語)
 
-[Fade tutorial for v0.9.1](docs/tutorial/music.md#フェードを試す) · [パートと効果音をフェードする](docs/tutorial/music.md#フェードを試す)
-
-Use the plugin and worker from the same ZIP. / 同じZIPに入っている本体とワーカーを一緒に更新してください。
-
 Also listed on [Plugin Soko-kun](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract?lang=en). / [配信プラグイン倉庫くん](https://soko-kun.a11v.dev/plugins/allegromoltov/broadcasteract) にも掲載しています。
 
 ## English
 
-Broadcasteract is a free plugin that turns OBS Studio into an interactive, real-time game engine.
+Broadcasteract 1.x supports existing API version 3 games and compatible add-ons. To keep your saves, retain the game path and game ID. Close OBS, move the old plugin folder outside the plugin search path and install the whole folder from the new ZIP so the plugin and worker match.
 
-This experiment uses OBS Studio’s built-in video compositing and audio processing to build a game engine with minimal additional code.
-
-Write game logic in JavaScript and choose an OBS video source or scene as the input source. Add the game source to your usual scene to stream or record the game's visuals and sound effects.
-
-[Create a game](docs/tutorial/first-game.md) · [Play the sample games](docs/how-to/play.md) · [JavaScript API](docs/reference/game.md)
+[Illustrated setup guide in Japanese](docs/how-to/play.md) · [JavaScript API](docs/reference/game.md)
 
 ### Build a game that responds to video
 
@@ -94,21 +92,21 @@ When `DODGE` appears, lean left or right. Keep the yellow triangle outside the b
 
 Download the plugin ZIP and the game package for the sample you want to play. [Browse published releases](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/broadcasteract-windows-x64.zip)
-- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Dodge-It.bactgame)
-- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Balance-It.bactgame)
-- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Spin-It.bactgame)
+- [Plugin ZIP for Windows x64](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip)
+- [Dodge It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Dodge-It.bactgame)
+- [Balance It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Balance-It.bactgame)
+- [Spin It! game package](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Spin-It.bactgame)
 
 <details>
 <summary>Verify the downloaded files (optional)</summary>
 
-Use GitHub CLI to verify each downloaded file against tag `v0.9.1` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
+Use GitHub CLI to verify each downloaded file against tag `v1.0.0` in this repository. In the download folder, run the command for each file you chose. Stop installation if any check fails.
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
 ```
 
 </details>
@@ -119,9 +117,9 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 4. Under `Video input player`, choose the Avatar scene as the input source. Selecting the scene preserves the position and scale from step 2.
 5. For Spin It!, choose your existing OBS microphone source under `Audio input mic`. The microphone setting in VRM Actor controls lip tracking. The game uses the volume of the OBS source.
 6. Close Properties. In OBS, open Docks → Broadcasteract, select the game source in Play and click `Start game`. Balance It! and Spin It! use manual display, so the avatar appears only during play. In Spin It!, check the framing in `PILOT CAM`. If you see `ALPHA ?` or `CHECK AVATAR`, remove any background, captions or borders from Avatar and enlarge the upper body.
+7. On the Spin It! title screen, face forward and stay quiet for about 1.3 seconds during `HOLD STILL`. When `SAY “AH”` appears, say “ah” at your usual volume, then pause. Flight starts automatically after calibration.
 
 Use `Music volume` and `Sound effects volume` in the [dock](docs/reference/dock.md) during play. OBS saves both levels separately for each game source.
-7. On the Spin It! title screen, face forward and stay quiet for about 1.3 seconds during `HOLD STILL`. When `SAY “AH”` appears, say “ah” at your usual volume, then pause. Flight starts automatically after calibration.
 
 [Avatar setup and troubleshooting](docs/how-to/play.md)
 
@@ -160,7 +158,7 @@ For unmodified API version 1 or 2 games, use [v0.2.2](https://github.com/Allegro
 
 ### Test environment
 
-During development, Spin It! 1.1.0 ran on plugin version 0.2.1 in OBS Studio 33.0.3 with a stationary VRM avatar and simulated audio. We tested Dodge It! and Balance It! with simulated video input on version 0.2.1 in portable OBS Studio 33.0.3 on Windows 11 x64. For the 0.1 series, we tested gameplay, streaming, and recording with OBS Studio 33.0.3 in portable mode on Windows 11 x64. On Windows Server 2022 x64, we installed OBS Studio 33.0.3 using the official installer and verified plugin installation and gameplay as an administrator.
+Windows 11 x64 with OBS Studio 33.0.3.
 
 ### Appendix — Portable installation
 
@@ -168,13 +166,11 @@ Place the `broadcasteract` folder in the `plugins` directory next to `portable_m
 
 ## 日本語
 
-Broadcasteract は、OBS Studio をインタラクティブなリアルタイムゲームエンジンに変える無料のプラグインです。
+[遊ぶ](docs/how-to/play.md) · [作る](docs/tutorial/first-game.md) · [配布する](docs/how-to/distribute.md) · [1.xの互換方針](docs/reference/game.md#1xの互換方針)
 
-OBS が備える映像合成や音声処理の機能を活用し、最小限の追加実装でゲームエンジンを実現する実験的な試みです。
+Broadcasteract 1.xではAPI版3の既存ゲームと対応する追加パッケージを使えます。記録を引き継ぐには、本編の保存場所・ファイル名とゲームIDを維持してください。更新時はOBSを終了し、旧版フォルダーをプラグインの検索先から退避します。本体とワーカーの版をそろえるため、新しいZIPのフォルダーを丸ごと配置してください。
 
-JavaScript でゲームのルールを書き、OBS の映像ソースやシーンを入力ソースに指定できます。ゲームの映像と効果音を出すゲームソースをいつものシーンに追加し、そのまま配信・録画できます。
-
-[ゲームを作る](docs/tutorial/first-game.md) · [サンプルで遊ぶ](docs/how-to/play.md) · [JavaScript API](docs/reference/game.md)
+[JavaScript API](docs/reference/game.md)
 
 ### 映像を使ったゲームを作る
 
@@ -246,21 +242,21 @@ Dodge It! は、映像に映った自分の姿やアバターを動かして照�
 
 本体ZIPと遊びたいゲームパッケージをダウンロードします。[公開済みのリリース一覧](https://github.com/AllegroMoltoV/broadcasteract/releases)
 
-- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/broadcasteract-windows-x64.zip)
-- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Dodge-It.bactgame)
-- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Balance-It.bactgame)
-- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v0.9.1/Spin-It.bactgame)
+- [Windows x64版の本体ZIP](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/broadcasteract-windows-x64.zip)
+- [Dodge It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Dodge-It.bactgame)
+- [Balance It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Balance-It.bactgame)
+- [Spin It! のゲームパッケージ](https://github.com/AllegroMoltoV/broadcasteract/releases/download/v1.0.0/Spin-It.bactgame)
 
 <details>
 <summary>ダウンロードしたファイルの来歴を確認する（任意）</summary>
 
-GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v0.9.1`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
+GitHub CLIで、ダウンロードしたファイルの作成元をこのリポジトリの`v1.0.0`と照合できます。展開前に保存先のフォルダーで、取得したファイルに対応するコマンドを実行します。検証に失敗した場合は導入を中止してください。
 
 ```powershell
-gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
-gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v0.9.1
+gh attestation verify "broadcasteract-windows-x64.zip" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Dodge-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Balance-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
+gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --source-ref refs/tags/v1.0.0
 ```
 
 </details>
@@ -271,9 +267,9 @@ gh attestation verify "Spin-It.bactgame" --repo AllegroMoltoV/broadcasteract --s
 4. 「映像入力 player」で「アバター用」シーンを入力ソースに指定します。シーンを指定すると、手順 2 で調整した位置と大きさが反映されます。
 5. Spin It! では「音声入力 mic」でOBSで使用中のマイク音源を選びます。VRM Actorのマイク設定は口の追跡用です。ゲームはOBSの音源の音量を使います。
 6. プロパティを閉じ、OBSの「ドック」→「Broadcasteract」で「プレイ用」のゲームソースを選び、「ゲーム開始」を押します。Balance It! と Spin It! は手動表示のため、プレイ中だけアバターが見えます。Spin It! では`PILOT CAM`で構図を確認します。`ALPHA ?`や`CHECK AVATAR`が出たら「アバター用」から背景や字幕、枠を外し、上半身を大きく映します。
+7. Spin It! のタイトル画面で`HOLD STILL`が出ている間は、正面を向いて約1.3秒間静かに待ちます。`SAY “AH”`が出たら普段の声で「あー」と言い、一度声を止めます。音量調整が終わると自動で飛行が始まります。
 
 プレイ中に[操作パネル](docs/reference/dock.md)で「BGM音量」と「SE音量」を調整できます。OBSがゲームソースごとに両方の値を保存します。
-7. Spin It! のタイトル画面で`HOLD STILL`が出ている間は、正面を向いて約1.3秒間静かに待ちます。`SAY “AH”`が出たら普段の声で「あー」と言い、一度声を止めます。音量調整が終わると自動で飛行が始まります。
 
 [自分のアバターで遊ぶ手順とトラブルシューティング](docs/how-to/play.md)
 
@@ -312,7 +308,7 @@ API 版 1・2 のゲームをそのまま遊ぶ場合は [v0.2.2](https://github
 
 ### 動作確認環境
 
-Spin It! 1.1.0の制作時に、OBS Studio 33.0.3と本体0.2.1で静止したVRMアバターと疑似音源を使って動作を確認しました。Windows 11 x64のポータブル版OBS Studio 33.0.3で本体0.2.1に疑似映像を入力し、Dodge It! と Balance It!を検証しました。以下は0.1系の検証結果です。Windows 11 x64 では OBS Studio 33.0.3 をポータブルモードで起動し、ゲームの実行、配信、録画を確認しました。Windows Server 2022 x64 では公式インストーラーで OBS Studio 33.0.3 を導入し、管理者権限でプラグインの導入とゲームの実行を確認しました。
+Windows 11 x64とOBS Studio 33.0.3で動作を確認しました。
 
 ### 補足　ポータブル版の配置先
 

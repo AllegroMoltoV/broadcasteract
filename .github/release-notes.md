@@ -1,13 +1,21 @@
-## See which inputs still need a source
+## Broadcasteract 1.0.0 for Windows x64
 
-The dock and Properties now show a reminder when a game declares an audio input and no source is selected. If both inputs are missing, the message lists both. Choose a source under Audio input in Properties, even during play. You can start and continue without audio. The reminder checks the assignment only, not the signal.
+Broadcasteract 1.0.0 is the first stable release of this free OBS Studio plugin. Play with your voice and avatar, then stream or record the game directly in OBS. Create games in JavaScript and share each game as a single `.bactgame` file.
 
-Close OBS and update the plugin and worker together from the Windows x64 ZIP. Existing API version 3 games still work. [Installation](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.1/docs/how-to/play.md)
+[Play](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/README.md#play-with-your-avatar) · [Create](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/tutorial/first-game.md) · [Distribute](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/how-to/distribute.md) · [1.x compatibility](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/reference/game.md#1xの互換方針)
+
+Use the [illustrated setup guide in Japanese](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/how-to/play.md) to connect video and audio, monitor game sound and start playing in OBS Studio 33.0.3.
+
+Existing API version 3 games and compatible add-ons continue to work. Close OBS, move the old plugin folder outside the plugin search path, then install the entire broadcasteract folder from the new ZIP. Keep each game at the same path to retain its saves.
 
 ---
 
-## 映像入力と音声入力の未割り当てを案内します
+## Broadcasteract 1.0.0 Windows x64版
 
-ゲームが使う音声入力に音源を選んでいないと、ドックとプロパティに案内が出ます。両方とも未割り当てなら、映像と音声の両方を示します。プレイ中もプロパティの「音声入力」で音源を選べます。音声を割り当てずに開始・継続できます。この案内では音声信号の有無を判定しません。
+OBS Studio用の無料プラグイン「Broadcasteract」正式版1.0.0の提供を開始しました。声やアバターの動きでゲームを遊び、そのままOBSで配信・録画できます。制作者はJavaScriptでゲームを作り、`.bactgame`ファイル1つにまとめて配布できます。
 
-OBSを終了し、Windows x64版の同じZIPから本体とワーカーを一緒に更新してください。API版3のゲームを引き続き使えます。[導入手順](https://github.com/AllegroMoltoV/broadcasteract/blob/v0.9.1/docs/how-to/play.md)
+[遊ぶ](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/how-to/play.md) · [作る](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/tutorial/first-game.md) · [配布する](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/how-to/distribute.md) · [1.xの互換方針](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/reference/game.md#1xの互換方針)
+
+[画面付きの導入ガイド](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/how-to/play.md)で、OBS Studio 33.0.3への導入から映像とマイクの割り当て、ゲーム音のモニタリング、ゲーム開始までを案内します。
+
+API版3の本編と対応する追加パッケージを引き続き使えます。OBSを終了し、旧版のフォルダーをプラグインの検索先から退避してから、新しいZIPのbroadcasteractフォルダーを丸ごと配置してください。記録を引き継ぐため、本編の名前と保存場所を維持してください。[1.xの互換方針](https://github.com/AllegroMoltoV/broadcasteract/blob/v1.0.0/docs/reference/game.md#1xの互換方針)
